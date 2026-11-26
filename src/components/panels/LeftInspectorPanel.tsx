@@ -12,6 +12,7 @@ import { Button, Input, Label, SectionCard, SliderField, Switch } from '@/compon
 import { RelationTagPicker } from '@/components/ui/RelationTagPicker'
 import { useChartStore } from '@/store/useChartStore'
 import type { ArrowType, BorderColorMode, CornerOrCustomPosition, EdgeLineStyle } from '@/types/chart'
+import { EDGE_TEXT_MAX_POSITION, EDGE_TEXT_MIN_POSITION } from '@/lib/edgeText'
 import { resolveCharacterStyle } from '@/lib/characterStyle'
 import { cn } from '@/lib/utils'
 
@@ -247,7 +248,7 @@ export const LeftInspectorPanel: React.FC = () => {
           description={`${fromChar?.name || '角色A'} → ${toChar?.name || '角色B'}`}
         >
           <div className="space-y-1.5">
-            <Label>关系标签</Label>
+            <Label>连线颜色 · 图例</Label>
             <RelationTagPicker
               relations={relations}
               value={selectedEdge.relationId}
@@ -331,6 +332,67 @@ export const LeftInspectorPanel: React.FC = () => {
             unit="px"
             onChange={(v) => updateEdge(selectedEdge.id, { curveOffset: v })}
           />
+
+          <div className="space-y-2.5 border-t border-zinc-100 pt-2">
+            <Label>连线文字</Label>
+            <Input
+              aria-label="连线文字"
+              value={selectedEdge.text ?? ''}
+              onChange={(e) => updateEdge(selectedEdge.id, { text: e.target.value })}
+              placeholder="输入自定义文字（留空不显示）"
+            />
+            <div role="group" aria-label="连线文字模式" className="grid grid-cols-2 gap-1.5">
+              {([
+                { id: 'box', label: '圆角文本框' },
+                { id: 'aligned', label: '沿线文字' },
+              ] as const).map((mode) => {
+                const active = (selectedEdge.textMode ?? 'box') === mode.id
+                return (
+                  <Button
+                    key={mode.id}
+                    type="button"
+                    size="sm"
+                    variant={active ? 'default' : 'outline'}
+                    aria-pressed={active}
+                    onClick={() => updateEdge(selectedEdge.id, { textMode: mode.id })}
+                  >
+                    {mode.label}
+                  </Button>
+                )
+              })}
+            </div>
+            {selectedEdge.textMode === 'aligned' && (
+              <div role="group" aria-label="沿线文字方向" className="grid grid-cols-2 gap-1.5">
+                {([
+                  { id: 'above', label: '线条上方' },
+                  { id: 'below', label: '线条下方' },
+                ] as const).map((side) => {
+                  const active = (selectedEdge.textSide ?? 'above') === side.id
+                  return (
+                    <Button
+                      key={side.id}
+                      type="button"
+                      size="sm"
+                      variant={active ? 'default' : 'outline'}
+                      aria-pressed={active}
+                      onClick={() => updateEdge(selectedEdge.id, { textSide: side.id })}
+                    >
+                      {side.label}
+                    </Button>
+                  )
+                })}
+              </div>
+            )}
+            <SliderField
+              label="文字位置"
+              value={Math.round((selectedEdge.textPosition ?? 0.5) * 100)}
+              min={EDGE_TEXT_MIN_POSITION * 100}
+              max={EDGE_TEXT_MAX_POSITION * 100}
+              unit="%"
+              onChange={(v) => updateEdge(selectedEdge.id, { textPosition: v / 100 })}
+            />
+            <p className="text-[11px] text-zinc-500">圆角文本框也可以在画布上沿连线拖动。</p>
+          </div>
 
           <Button
             type="button"

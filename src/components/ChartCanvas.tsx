@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ZoomIn, ZoomOut, RotateCcw, MousePointer, Link2, ArrowLeftRight } from 'lucide-react'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions, computeEdgeGeometry, unscaleContentCoordinate } from '@/lib/layout'
+import { EdgeText } from '@/components/EdgeText'
+import { getEdgeArrowShape } from '@/lib/edgeArrow'
+import { resolveEdgeText } from '@/lib/edgeText'
 import { TemplateBar } from '@/components/TemplateBar'
 import { useChartStore } from '@/store/useChartStore'
 import { resolveCharacterStyle } from '@/lib/characterStyle'
@@ -54,6 +57,7 @@ export const ChartCanvas: React.FC = () => {
     showEdgeLabels,
     handleCharacterClick,
     handleEdgeClick,
+    updateEdge,
     setSelectedContentImageId,
     moveCharacterFree,
     setActiveTool,
@@ -124,7 +128,10 @@ export const ChartCanvas: React.FC = () => {
         const r1 = fromChar.size / 2 + fromChar.borderWidth
         const r2 = toChar.size / 2 + toChar.borderWidth
 
-        const geom = computeEdgeGeometry(fromPos, toPos, r1, r2, idx, bucket.length, edge.curveOffset ?? 0)
+        const clearance = getEdgeArrowShape(edge.lineWidth ?? 4.5).clearance
+        const startRadius = r1 + (edge.arrowType === 'double' ? clearance : 0)
+        const endRadius = r2 + (edge.arrowType !== 'none' ? clearance : 0)
+        const geom = computeEdgeGeometry(fromPos, toPos, startRadius, endRadius, idx, bucket.length, edge.curveOffset ?? 0)
         return { edge, rel, geom }
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
@@ -392,38 +399,36 @@ export const ChartCanvas: React.FC = () => {
               >
                 <defs>
                   {computedEdges.map(({ edge, rel: { color } }) => {
+                    if (edge.arrowType === 'none') return null
+                    const { d, length, halfWidth, strokeWidth } = getEdgeArrowShape(edge.lineWidth ?? 4.5)
                     return (
-                      <React.Fragment key={`m-${edge.id}`}>
-                        <marker
-                          id={`arrow-end-${edge.id}`}
-                          viewBox="0 0 12 12"
-                          refX="10"
-                          refY="6"
-                          markerWidth="7"
-                          markerHeight="7"
-                          orient="auto"
-                        >
-                          <path d="M 0 1 L 12 6 L 0 11 L 3 6 Z" fill={color} />
-                        </marker>
-                        <marker
-                          id={`arrow-start-${edge.id}`}
-                          viewBox="0 0 12 12"
-                          refX="2"
-                          refY="6"
-                          markerWidth="7"
-                          markerHeight="7"
-                          orient="auto-start-reverse"
-                        >
-                          <path d="M 0 1 L 12 6 L 0 11 L 3 6 Z" fill={color} />
-                        </marker>
-                      </React.Fragment>
+                      <marker
+                        key={edge.id}
+                        id={`arrow-${edge.id}`}
+                        markerUnits="userSpaceOnUse"
+                        markerWidth={length}
+                        markerHeight={2 * halfWidth}
+                        refX={0}
+                        refY={0}
+                        orient="auto-start-reverse"
+                        overflow="visible"
+                      >
+                        <path
+                          d={d}
+                          fill={color}
+                          stroke={color}
+                          strokeWidth={strokeWidth}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </marker>
                     )
                   })}
                 </defs>
 
                 {computedEdges.map(({ edge, rel, geom }) => {
                   const pathD = `M ${geom.sx} ${geom.sy} Q ${geom.cx} ${geom.cy} ${geom.ex} ${geom.ey}`
-                  const { color, label: labelText } = rel
+                  const { color } = rel
                   const lineWidth = edge.lineWidth ?? 4.5
                   const isSelected = selectedEdgeId === edge.id
                   const dashArray =
@@ -462,35 +467,21 @@ export const ChartCanvas: React.FC = () => {
                         strokeLinecap="round"
                         markerEnd={
                           edge.arrowType === 'single' || edge.arrowType === 'double'
-                            ? `url(#arrow-end-${edge.id})`
+                            ? `url(#arrow-${edge.id})`
                             : undefined
                         }
                         markerStart={
-                          edge.arrowType === 'double' ? `url(#arrow-start-${edge.id})` : undefined
+                          edge.arrowType === 'double' ? `url(#arrow-${edge.id})` : undefined
                         }
                       />
-                      {showEdgeLabels && labelText && (
-                        <g transform={`translate(${geom.labelX}, ${geom.labelY})`}>
-                          <rect
-                            x={-(labelText.length * 9 + 16) / 2}
-                            y={-13}
-                            width={labelText.length * 9 + 16}
-                            height={26}
-                            rx={13}
-                            fill="rgba(255,255,255,0.92)"
-                            stroke={color}
-                            strokeWidth={isSelected ? 2.6 : 1.8}
-                          />
-                          <text
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fill={color}
-                            fontSize={14}
-                            fontWeight={600}
-                          >
-                            {labelText}
-                          </text>
-                        </g>
+                      {showEdgeLabels && (
+                        <EdgeText
+                          {...resolveEdgeText(edge, geom)}
+                          path={geom}
+                          color={color}
+                          selected={isSelected}
+                          onMove={(textPosition) => updateEdge(edge.id, { textPosition })}
+                        />
                       )}
                     </g>
                   )

@@ -306,10 +306,10 @@ function loadStoredTemplates(): ChartTemplate[] {
       const relationsByStyle = new Map(storedRelations.map((relation) => [JSON.stringify([relation.label, relation.color]), relation]))
       const edges = storedEdges.map(({ customColor, customLabel, ...edge }): ConnectionEdge => {
         const relation = relationsById.get(edge.relationId)
-        if (!relation || (!customColor && !customLabel)) return edge
-        const label = customLabel || relation.label
-        const color = customColor || relation.color
-        if (label === relation.label && color === relation.color) return edge
+        const text = edge.text ?? customLabel ?? undefined
+        if (!relation || !customColor || customColor === relation.color) return { ...edge, text }
+        const label = relation.label
+        const color = customColor
         const key = JSON.stringify([label, color])
         let matching = relationsByStyle.get(key)
         if (!matching) {
@@ -317,7 +317,7 @@ function loadStoredTemplates(): ChartTemplate[] {
           relations.push(matching)
           relationsByStyle.set(key, matching)
         }
-        return { ...edge, relationId: matching.id }
+        return { ...edge, text, relationId: matching.id }
       })
       const { scale: brandScale = 1, ...brand } = storedBrand
       const characters = storedCharacters.map((c): CharacterNode => {

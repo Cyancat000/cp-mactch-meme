@@ -45,6 +45,10 @@ export interface ConnectionEdge {
   lineWidth?: number
   lineStyle?: EdgeLineStyle
   curveOffset?: number
+  text?: string
+  textMode?: 'box' | 'aligned'
+  textSide?: 'above' | 'below'
+  textPosition?: number
 }
 
 export interface GlobalAvatarStyle {

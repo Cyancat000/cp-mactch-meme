@@ -7,7 +7,7 @@ export function RelationTagPicker({ relations, value, onChange }: {
   onChange: (id: string) => void
 }) {
   return (
-    <div role="group" aria-label="关系标签" className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label="图例颜色" className="flex flex-wrap gap-1.5">
       {relations.map((relation) => (
         <button
           key={relation.id}
@@ -22,10 +22,10 @@ export function RelationTagPicker({ relations, value, onChange }: {
           )}
         >
           <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-inset ring-black/10" style={{ backgroundColor: relation.color }} />
-          <span className="truncate">{relation.label || '未命名标签'}</span>
+          <span className="truncate">{relation.label || '未命名图例项'}</span>
         </button>
       ))}
-      {relations.length === 0 && <p className="text-xs text-zinc-500">请先添加关系标签</p>}
+      {relations.length === 0 && <p className="text-xs text-zinc-500">请先添加图例项</p>}
     </div>
   )
 }

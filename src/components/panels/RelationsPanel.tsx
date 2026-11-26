@@ -53,8 +53,8 @@ export const RelationsPanel: React.FC = () => {
     <div className="space-y-3">
       {/* 1. Define Relation Labels & Colors */}
       <SectionCard
-        title="1. 关系标签与图例"
-        description="添加标签后直接点选。新连线会同时使用该标签的名称和颜色。"
+        title="1. 连线颜色与图例"
+        description="点选一个图例项作为连线颜色。图例名称不会显示在线上。"
       >
         <form onSubmit={handleAddRelation} className="space-y-2">
           <div className="flex gap-2">
@@ -94,7 +94,7 @@ export const RelationsPanel: React.FC = () => {
         <RelationTagPicker relations={relations} value={activeRelationId} onChange={setActiveRelationId} />
         {activeRelation && (
           <div className="space-y-1.5 rounded-md border border-zinc-200 p-2">
-            <Label>修改选中的标签</Label>
+            <Label>修改选中的图例项</Label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -221,7 +221,7 @@ export const RelationsPanel: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-between border-t border-zinc-100 pt-2">
-          <span className="text-xs font-medium text-zinc-700">全局显示连线标签</span>
+          <span className="text-xs font-medium text-zinc-700">显示自定义连线文字</span>
           <Switch checked={showEdgeLabels} onCheckedChange={setShowEdgeLabels} />
         </div>
       </SectionCard>
@@ -229,7 +229,7 @@ export const RelationsPanel: React.FC = () => {
       {/* 3. Existing Edges List (click to edit in left panel) */}
       <SectionCard
         title={`已连接关系 (${edges.length})`}
-        description="点击任意连线可在左侧换标签，或调整箭头、线型与粗细"
+        description="点击任意连线可在左侧换颜色，或调整箭头、线型与文字"
       >
         {edges.length === 0 ? (
           <p className="py-2 text-center text-xs text-zinc-400">暂无连线</p>
@@ -262,7 +262,6 @@ export const RelationsPanel: React.FC = () => {
                     <span className="truncate font-medium text-zinc-900">{from.name}</span>
                     <span className="text-zinc-400">{arrowSymbol}</span>
                     <span className="truncate font-medium text-zinc-900">{to.name}</span>
-                    <span className="truncate text-[11px] font-medium" style={{ color: rel.color }}>({rel.label})</span>
                   </div>
                   <button
                     type="button"

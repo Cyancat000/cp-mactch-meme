@@ -1,4 +1,6 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions, computeEdgeGeometry, unscaleContentCoordinate } from '@/lib/layout'
+import { getEdgeArrowShape } from '@/lib/edgeArrow'
+import { EDGE_TEXT_COLOR, EDGE_TEXT_FONT, EDGE_TEXT_HEIGHT, resolveEdgeText } from '@/lib/edgeText'
 import { resolveCharacterStyle } from '@/lib/characterStyle'
 import type {
   BackgroundConfig,
@@ -69,20 +71,21 @@ function drawArrowHead(
   fromX: number,
   fromY: number,
   color: string,
-  size = 15
+  lineWidth: number
 ) {
   const angle = Math.atan2(tipY - fromY, tipX - fromX)
   ctx.save()
   ctx.translate(tipX, tipY)
   ctx.rotate(angle)
+  const { d, strokeWidth } = getEdgeArrowShape(lineWidth)
+  const shape = new Path2D(d)
   ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.moveTo(0, 0)
-  ctx.lineTo(-size, -size * 0.56)
-  ctx.lineTo(-size * 0.72, 0)
-  ctx.lineTo(-size, size * 0.56)
-  ctx.closePath()
-  ctx.fill()
+  ctx.strokeStyle = color
+  ctx.lineWidth = strokeWidth
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.fill(shape)
+  ctx.stroke(shape)
   ctx.restore()
 }
 
@@ -263,9 +266,12 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
       const r1 = fromChar.size / 2 + fromChar.borderWidth
       const r2 = toChar.size / 2 + toChar.borderWidth
 
-      const geom = computeEdgeGeometry(fromPos, toPos, r1, r2, idxInPair, bucket.length, edge.curveOffset ?? 0)
-      const { color, label: labelText } = rel
+      const { color } = rel
       const lineWidth = edge.lineWidth ?? 4.5
+      const { clearance } = getEdgeArrowShape(lineWidth)
+      const startRadius = r1 + (edge.arrowType === 'double' ? clearance : 0)
+      const endRadius = r2 + (edge.arrowType !== 'none' ? clearance : 0)
+      const geom = computeEdgeGeometry(fromPos, toPos, startRadius, endRadius, idxInPair, bucket.length, edge.curveOffset ?? 0)
 
       ctx.save()
       ctx.strokeStyle = color
@@ -280,30 +286,41 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
       ctx.stroke()
       ctx.setLineDash([])
 
-      const arrowSize = Math.max(13, lineWidth * 3.3)
       if (edge.arrowType === 'single' || edge.arrowType === 'double') {
-        drawArrowHead(ctx, geom.ex, geom.ey, geom.cx, geom.cy, color, arrowSize)
+        drawArrowHead(ctx, geom.ex, geom.ey, geom.cx, geom.cy, color, lineWidth)
       }
       if (edge.arrowType === 'double') {
-        drawArrowHead(ctx, geom.sx, geom.sy, geom.cx, geom.cy, color, arrowSize)
+        drawArrowHead(ctx, geom.sx, geom.sy, geom.cx, geom.cy, color, lineWidth)
       }
 
-      if (showEdgeLabels && labelText) {
-        ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'
-        const textW = ctx.measureText(labelText).width
-        const pillW = textW + 16
-        const pillH = 26
-        drawRoundedRect(ctx, geom.labelX - pillW / 2, geom.labelY - pillH / 2, pillW, pillH, 13)
-        ctx.fillStyle = 'rgba(255,255,255,0.92)'
-        ctx.fill()
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.8
-        ctx.stroke()
+      if (showEdgeLabels) {
+        const { text, mode, x, y, angle, offsetY } = resolveEdgeText(edge, geom)
+        if (text) {
+          ctx.font = EDGE_TEXT_FONT
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.translate(x, y)
 
-        ctx.fillStyle = color
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(labelText, geom.labelX, geom.labelY + 0.5)
+          if (mode === 'aligned') {
+            ctx.rotate(angle)
+            ctx.lineWidth = 3
+            ctx.lineJoin = 'round'
+            ctx.strokeStyle = 'rgba(255,255,255,0.9)'
+            ctx.strokeText(text, 0, offsetY)
+            ctx.fillStyle = EDGE_TEXT_COLOR
+            ctx.fillText(text, 0, offsetY)
+          } else {
+            const width = ctx.measureText(text).width + 16
+            drawRoundedRect(ctx, -width / 2, -EDGE_TEXT_HEIGHT / 2, width, EDGE_TEXT_HEIGHT, EDGE_TEXT_HEIGHT / 2)
+            ctx.fillStyle = 'rgba(255,255,255,0.92)'
+            ctx.fill()
+            ctx.strokeStyle = color
+            ctx.lineWidth = 1.8
+            ctx.stroke()
+            ctx.fillStyle = color
+            ctx.fillText(text, 0, 0)
+          }
+        }
       }
       ctx.restore()
     }
