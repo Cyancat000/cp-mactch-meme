@@ -1,17 +1,20 @@
 import { create } from 'zustand'
+import { resolveCharacterStyle } from '@/lib/characterStyle'
 import { extractDominantColor, readFileAsDataUrl, stripFileExtension } from '@/lib/color'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, computeCharacterPositions } from '@/lib/layout'
 import type {
   ArrowType,
   BackgroundConfig,
   CharacterNode,
+  CharacterStyleMode,
   ChartDocumentData,
   ChartTemplate,
   ConnectionEdge,
   ContentImageItem,
   GlobalAvatarStyle,
-  IntroTextConfig,
+  ContentTextItem,
   LayoutConfig,
+  LayoutMode,
   LayoutPreset,
   LegendConfig,
   RelationType,
@@ -24,11 +27,47 @@ const TEMPLATES_STORAGE_KEY = 'cp-chart-templates-v1'
 const ACTIVE_TEMPLATE_STORAGE_KEY = 'cp-chart-active-template-v1'
 
 const DEFAULT_RELATIONS: RelationType[] = [
-  { id: 'rel-cp', label: '官配 / 双向奔赴', color: '#e11d48' },
-  { id: 'rel-crush', label: '单箭头暗恋', color: '#f97316' },
-  { id: 'rel-bestie', label: '挚友 / 搭档', color: '#0ea5e9' },
-  { id: 'rel-rival', label: '宿敌 / 相爱相杀', color: '#8b5cf6' },
+  { id: 'rel-cp', label: '最爱', color: '#ef4444' },
+  { id: 'rel-crush', label: '喜欢', color: '#f97316' },
+  { id: 'rel-affection', label: '好感', color: '#eab308' },
+  { id: 'rel-bestie', label: 'CB', color: '#3b82f6' },
+  { id: 'rel-rival', label: '亲情', color: '#8b5cf6' },
+  { id: 'rel-neutral', label: '无感', color: '#22c55e' },
 ]
+
+const DEFAULT_BRAND_OFFSETS = { logoOffsetX: 0, logoOffsetY: 0, labelOffsetX: 0, labelOffsetY: 0 }
+
+const DEFAULT_GRID = { gridColumns: 4, gridColumnGap: 200, gridRowGap: 200, gridDirection: 'column' } as const
+
+type StoredLayout = Omit<LayoutConfig, 'mode' | 'lastPreset' | keyof typeof DEFAULT_GRID> & {
+  mode: LayoutMode | 'square'
+  lastPreset?: LayoutPreset | 'square'
+  squareVariant?: 'perimeter' | 'grid'
+  squareSpreadX?: number
+  squareSpreadY?: number
+  gridColumns?: number
+  gridColumnGap?: number
+  gridRowGap?: number
+  gridDirection?: LayoutConfig['gridDirection']
+}
+
+function migrateLayout(stored: StoredLayout, count: number): LayoutConfig {
+  const { mode, lastPreset, squareVariant, squareSpreadX, squareSpreadY, ...rest } = stored
+  const cols = Math.max(2, Math.min(10, Math.round(stored.gridColumns ?? DEFAULT_GRID.gridColumns)))
+  const oldCols = Math.min(cols, count)
+  const oldRows = oldCols > 0 ? Math.ceil(count / oldCols) : 0
+  return {
+    ...rest,
+    mode: mode === 'square' ? 'columns' : mode,
+    lastPreset: lastPreset === 'square' ? 'columns' : lastPreset,
+    gridColumns: cols,
+    gridColumnGap: stored.gridColumnGap ?? (squareVariant === 'grid' && oldCols > 1 && squareSpreadX != null
+      ? Math.round(2 * squareSpreadX / (oldCols - 1)) : DEFAULT_GRID.gridColumnGap),
+    gridRowGap: stored.gridRowGap ?? (squareVariant === 'grid' && oldRows > 1 && squareSpreadY != null
+      ? Math.round(2 * squareSpreadY / (oldRows - 1)) : DEFAULT_GRID.gridRowGap),
+    gridDirection: stored.gridDirection ?? (squareVariant === 'grid' ? 'row' : DEFAULT_GRID.gridDirection),
+  }
+}
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
@@ -57,6 +96,7 @@ const DEMO_CHARACTERS: CharacterNode[] = [
     showName: true,
     avatarUrl: makeAvatarPlaceholderDataUrl('星', '#f43f5e'),
     dominantColor: '#f43f5e',
+    styleMode: 'global',
     size: null,
     borderWidth: null,
     borderColorMode: null,
@@ -73,6 +113,7 @@ const DEMO_CHARACTERS: CharacterNode[] = [
     showName: true,
     avatarUrl: makeAvatarPlaceholderDataUrl('白', '#3b82f6'),
     dominantColor: '#3b82f6',
+    styleMode: 'global',
     size: null,
     borderWidth: null,
     borderColorMode: null,
@@ -89,6 +130,7 @@ const DEMO_CHARACTERS: CharacterNode[] = [
     showName: true,
     avatarUrl: makeAvatarPlaceholderDataUrl('千', '#f59e0b'),
     dominantColor: '#f59e0b',
+    styleMode: 'global',
     size: null,
     borderWidth: null,
     borderColorMode: null,
@@ -105,6 +147,7 @@ const DEMO_CHARACTERS: CharacterNode[] = [
     showName: true,
     avatarUrl: makeAvatarPlaceholderDataUrl('凛', '#8b5cf6'),
     dominantColor: '#8b5cf6',
+    styleMode: 'global',
     size: null,
     borderWidth: null,
     borderColorMode: null,
@@ -121,6 +164,7 @@ const DEMO_CHARACTERS: CharacterNode[] = [
     showName: true,
     avatarUrl: makeAvatarPlaceholderDataUrl('昼', '#10b981'),
     dominantColor: '#10b981',
+    styleMode: 'global',
     size: null,
     borderWidth: null,
     borderColorMode: null,
@@ -164,10 +208,7 @@ function createBaseDocument(withDemo: boolean): ChartDocumentData {
       outerRadius: 420,
       innerStartAngle: -90,
       outerStartAngle: -90,
-      squareVariant: 'perimeter',
-      squareSpreadX: 380,
-      squareSpreadY: 360,
-      gridColumns: 4,
+      ...DEFAULT_GRID,
     },
     background: {
       type: 'solid',
@@ -185,16 +226,16 @@ function createBaseDocument(withDemo: boolean): ChartDocumentData {
       enabled: true,
       logoUrl: null,
       logoSize: 56,
+      ...DEFAULT_BRAND_OFFSETS,
       label: '角色关系连线表',
       labelSize: 32,
       labelColor: '#18181b',
-      scale: 1,
       position: 'top-left',
       customX: 56,
       customY: 56,
     },
-    intro: {
-      enabled: true,
+    contentTexts: withDemo ? [{
+      id: 'text-demo',
       text: '个人向CP理解图，欢迎导出空白模板连出你的版本！',
       fontSize: 20,
       color: '#52525b',
@@ -204,8 +245,7 @@ function createBaseDocument(withDemo: boolean): ChartDocumentData {
       position: 'bottom-left',
       customX: 56,
       customY: 1080,
-      maxWidth: 480,
-    },
+    }] : [],
     legend: {
       enabled: true,
       scale: 1,
@@ -243,11 +283,83 @@ function loadStoredTemplates(): ChartTemplate[] {
   try {
     const raw = localStorage.getItem(TEMPLATES_STORAGE_KEY)
     if (!raw) return BUILTIN_TEMPLATES
-    const parsed = JSON.parse(raw) as ChartTemplate[]
+    const parsed = JSON.parse(raw) as (Omit<ChartTemplate, 'data'> & {
+      data: Omit<ChartDocumentData, 'characters' | 'contentTexts' | 'layout' | 'brand' | 'edges'> & {
+        edges: (ConnectionEdge & { customColor?: string | null; customLabel?: string | null })[]
+        layout: StoredLayout
+        brand: Omit<WorkBrandConfig, keyof typeof DEFAULT_BRAND_OFFSETS> &
+          Partial<typeof DEFAULT_BRAND_OFFSETS> & { scale?: number }
+        characters: (Omit<CharacterNode, 'styleMode'> & { styleMode?: CharacterStyleMode })[]
+        contentTexts?: ContentTextItem[]
+        intro?: Omit<ContentTextItem, 'id'> & { enabled: boolean }
+      }
+    })[]
     if (!Array.isArray(parsed) || parsed.length === 0) return BUILTIN_TEMPLATES
     // Ensure built-in templates always exist
     const ids = new Set(parsed.map((t) => t.id))
-    const merged = [...parsed]
+    const merged = parsed.map((template): ChartTemplate => {
+      const builtIn = BUILTIN_TEMPLATES.find((t) => t.id === template.id)
+      if (builtIn) return builtIn
+      const { intro, characters: storedCharacters, layout: storedLayout, brand: storedBrand, relations: storedRelations, edges: storedEdges, ...rest } = template.data
+      const relations = [...storedRelations]
+      const relationsById = new Map(storedRelations.map((relation) => [relation.id, relation]))
+      const relationsByStyle = new Map(storedRelations.map((relation) => [JSON.stringify([relation.label, relation.color]), relation]))
+      const edges = storedEdges.map(({ customColor, customLabel, ...edge }): ConnectionEdge => {
+        const relation = relationsById.get(edge.relationId)
+        if (!relation || (!customColor && !customLabel)) return edge
+        const label = customLabel || relation.label
+        const color = customColor || relation.color
+        if (label === relation.label && color === relation.color) return edge
+        const key = JSON.stringify([label, color])
+        let matching = relationsByStyle.get(key)
+        if (!matching) {
+          matching = { id: `rel-legacy-${edge.id}`, label, color }
+          relations.push(matching)
+          relationsByStyle.set(key, matching)
+        }
+        return { ...edge, relationId: matching.id }
+      })
+      const { scale: brandScale = 1, ...brand } = storedBrand
+      const characters = storedCharacters.map((c): CharacterNode => {
+        if (c.styleMode) return { ...c, styleMode: c.styleMode }
+        const individual = c.size !== null || c.borderWidth !== null || c.borderColorMode !== null
+          || !c.showName || c.imageZoom !== 1 || c.imageOffsetX !== 0 || c.imageOffsetY !== 0
+        if (!individual) return { ...c, styleMode: 'global' }
+        const global = rest.globalAvatar
+        return {
+          ...c,
+          styleMode: 'individual',
+          size: c.size ?? global.size,
+          borderWidth: c.borderWidth ?? global.borderWidth,
+          borderColorMode: c.borderColorMode ?? global.borderColorMode,
+          customBorderColor: c.borderColorMode ? c.customBorderColor : global.customBorderColor,
+          showName: c.showName && global.showName,
+        }
+      })
+      const data = {
+        ...rest,
+        characters,
+        relations,
+        edges,
+        layout: migrateLayout(storedLayout, characters.length),
+        brand: {
+          ...DEFAULT_BRAND_OFFSETS,
+          ...brand,
+          logoSize: brand.logoSize * brandScale,
+          labelSize: brand.labelSize * brandScale,
+        },
+      }
+      if (data.contentTexts) return { ...template, data: { ...data, contentTexts: data.contentTexts } }
+      if (!intro?.enabled) return { ...template, data: { ...data, contentTexts: [] } }
+      const { text, fontSize, color, bgColor, align, scale, position, customX, customY } = intro
+      return {
+        ...template,
+        data: {
+          ...data,
+          contentTexts: [{ id: 'text-legacy', text, fontSize, color, bgColor, align, scale, position, customX, customY }],
+        },
+      }
+    })
     for (const bi of BUILTIN_TEMPLATES) {
       if (!ids.has(bi.id)) merged.push(bi)
     }
@@ -274,7 +386,7 @@ function extractDocumentFromState(s: ChartState): ChartDocumentData {
     layout: s.layout,
     background: s.background,
     brand: s.brand,
-    intro: s.intro,
+    contentTexts: s.contentTexts,
     legend: s.legend,
     contentImages: s.contentImages,
     contentScale: s.contentScale,
@@ -312,6 +424,7 @@ export interface ChartState extends ChartDocumentData {
   // Actions - Characters
   addCharactersFromFiles: (files: File[]) => Promise<number>
   updateCharacter: (id: string, patch: Partial<CharacterNode>) => void
+  setCharacterStyleMode: (id: string, mode: CharacterStyleMode) => void
   removeCharacter: (id: string) => void
   swapCharacters: (idA: string, idB: string) => void
   moveCharacterFree: (id: string, x: number, y: number) => void
@@ -319,14 +432,16 @@ export interface ChartState extends ChartDocumentData {
 
   // Actions - Global Avatar & Layout
   updateGlobalAvatar: (patch: Partial<GlobalAvatarStyle>) => void
-  updateLayout: (patch: Partial<LayoutConfig>) => void
+  updateLayout: (patch: Partial<Omit<LayoutConfig, 'mode' | 'lastPreset'>>) => void
   setPresetLayout: (preset: LayoutPreset) => void
   convertToFreeMode: () => void
 
-  // Actions - Content (Background, Brand, Intro, Legend, ContentImages, ContentScale)
+  // Actions - Content (Background, Brand, Legend, Text, Images, Scale)
   updateBackground: (patch: Partial<BackgroundConfig>) => void
   updateBrand: (patch: Partial<WorkBrandConfig>) => void
-  updateIntro: (patch: Partial<IntroTextConfig>) => void
+  addContentText: () => string
+  updateContentText: (id: string, patch: Partial<ContentTextItem>) => void
+  removeContentText: (id: string) => void
   updateLegend: (patch: Partial<LegendConfig>) => void
   addContentImage: (file: File) => Promise<void>
   updateContentImage: (id: string, patch: Partial<ContentImageItem>) => void
@@ -467,6 +582,7 @@ export const useChartStore = create<ChartState>((set, get) => ({
         showName: true,
         avatarUrl: dataUrl,
         dominantColor,
+        styleMode: 'global',
         size: null,
         borderWidth: null,
         borderColorMode: null,
@@ -491,6 +607,19 @@ export const useChartStore = create<ChartState>((set, get) => ({
   updateCharacter: (id, patch) =>
     set((state) => ({
       characters: state.characters.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    })),
+
+  setCharacterStyleMode: (id, styleMode) =>
+    set((state) => ({
+      characters: state.characters.map((c) => {
+        if (c.id !== id || c.styleMode === styleMode) return c
+        if (styleMode === 'global' || c.size !== null || c.borderWidth !== null || c.borderColorMode !== null) {
+          return { ...c, styleMode }
+        }
+        const { size, borderWidth, borderColorMode, customBorderColor, showName } =
+          resolveCharacterStyle(c, state.globalAvatar)
+        return { ...c, styleMode, size, borderWidth, borderColorMode, customBorderColor, showName }
+      }),
     })),
 
   removeCharacter: (id) =>
@@ -551,12 +680,15 @@ export const useChartStore = create<ChartState>((set, get) => ({
     set((state) => ({ globalAvatar: { ...state.globalAvatar, ...patch } })),
 
   updateLayout: (patch) =>
-    set((state) => ({ layout: { ...state.layout, ...patch } })),
+    set((state) => state.layout.mode === 'free' ? state : { layout: { ...state.layout, ...patch } }),
 
   setPresetLayout: (preset) =>
     set((state) => {
-      if (state.layout.mode === 'free') return state
-      return { layout: { ...state.layout, mode: preset } }
+      const layout = { ...state.layout, mode: preset, lastPreset: preset }
+      if (state.layout.mode !== 'free') return { layout }
+      const positions = computeCharacterPositions(state.characters, layout)
+      const characters = state.characters.map((c) => ({ ...c, ...positions[c.id] }))
+      return { characters, layout }
     }),
 
   convertToFreeMode: () =>
@@ -569,7 +701,7 @@ export const useChartStore = create<ChartState>((set, get) => ({
       })
       return {
         characters,
-        layout: { ...state.layout, mode: 'free' },
+        layout: { ...state.layout, mode: 'free', lastPreset: state.layout.mode },
       }
     }),
 
@@ -579,8 +711,34 @@ export const useChartStore = create<ChartState>((set, get) => ({
   updateBrand: (patch) =>
     set((state) => ({ brand: { ...state.brand, ...patch } })),
 
-  updateIntro: (patch) =>
-    set((state) => ({ intro: { ...state.intro, ...patch } })),
+  addContentText: () => {
+    const id = uid('text')
+    set((state) => {
+      const offset = (state.contentTexts.length % 10) * 32
+      const item: ContentTextItem = {
+        id,
+        text: '新文本',
+        fontSize: 20,
+        color: '#52525b',
+        bgColor: 'rgba(244,244,245,0.75)',
+        align: 'left',
+        scale: 1,
+        position: 'custom',
+        customX: 420 + offset,
+        customY: 520 + offset,
+      }
+      return { contentTexts: [...state.contentTexts, item] }
+    })
+    return id
+  },
+
+  updateContentText: (id, patch) =>
+    set((state) => ({
+      contentTexts: state.contentTexts.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    })),
+
+  removeContentText: (id) =>
+    set((state) => ({ contentTexts: state.contentTexts.filter((item) => item.id !== id) })),
 
   updateLegend: (patch) =>
     set((state) => ({ legend: { ...state.legend, ...patch } })),
@@ -662,8 +820,6 @@ export const useChartStore = create<ChartState>((set, get) => ({
       arrowType: arrowType ?? state.activeArrowType,
       lineWidth: 4.5,
       lineStyle: 'solid',
-      customColor: null,
-      customLabel: null,
     }
     set((s) => ({
       edges: [...s.edges, edge],

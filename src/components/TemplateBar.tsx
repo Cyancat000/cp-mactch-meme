@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { BookmarkPlus, Save, Trash2, Check, FolderOpen } from 'lucide-react'
 import { Button, Input } from '@/components/ui/primitives'
 import { useChartStore } from '@/store/useChartStore'
@@ -18,6 +18,8 @@ export const TemplateBar: React.FC = () => {
   const [newName, setNewName] = useState('')
   const [savedNotice, setSavedNotice] = useState<string | null>(null)
 
+  const formRef = useRef<HTMLFormElement>(null)
+
   const activeTemplate = templates.find((t) => t.id === activeTemplateId)
 
   const showNotice = (msg: string) => {
@@ -29,41 +31,49 @@ export const TemplateBar: React.FC = () => {
     e.preventDefault()
     saveAsNewTemplate(newName)
     setNewName('')
+    setOpen(false)
     showNotice('已存为新模板')
   }
 
   return (
-    <div className="relative">
-      <div className="flex items-center gap-1.5">
+    <div onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
+      <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-2xs hover:bg-zinc-50"
+          aria-expanded={open}
+          title={`模板：${activeTemplate?.name ?? '未命名'}`}
+          className="flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-1.5 sm:px-2 text-xs font-medium text-zinc-800 shadow-2xs hover:bg-zinc-50"
         >
           <FolderOpen className="h-3.5 w-3.5 text-zinc-500" />
-          <span className="max-w-[110px] truncate sm:max-w-[160px]">
+          <span className="sr-only max-w-24 truncate md:not-sr-only lg:sr-only xl:not-sr-only">
             模板：{activeTemplate?.name ?? '未命名'}
           </span>
         </button>
 
-        {!activeTemplate?.isBuiltIn && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 px-2 text-xs"
-            onClick={() => {
-              overwriteActiveTemplate()
-              showNotice('已更新当前模板')
-            }}
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">保存</span>
-          </Button>
-        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-label="保存模板"
+          title="保存模板"
+          className="h-8 px-1.5 text-xs sm:px-2"
+          onClick={() => {
+            if (activeTemplate?.isBuiltIn || !activeTemplate) {
+              setOpen(true)
+              requestAnimationFrame(() => formRef.current?.querySelector('input')?.focus())
+              return
+            }
+            overwriteActiveTemplate()
+            showNotice('已更新当前模板')
+          }}
+        >
+          <Save className="h-3.5 w-3.5" />
+          <span className="hidden md:inline lg:hidden xl:inline">保存</span>
+        </Button>
 
         {savedNotice && (
-          <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600">
+          <span role="status" className={cn('pointer-events-none absolute top-full right-0 z-50 mt-2 flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-medium text-emerald-700 shadow-sm', open && 'sr-only')}>
             <Check className="h-3 w-3" />
             {savedNotice}
           </span>
@@ -73,7 +83,7 @@ export const TemplateBar: React.FC = () => {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-zinc-200 bg-white p-3 shadow-xl sm:w-80">
+          <div className="absolute top-full right-0 z-50 mt-2 w-72 max-w-[calc(100vw-1rem)] rounded-xl border border-zinc-200 bg-white p-3 shadow-xl sm:w-80">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold text-zinc-900">切换 / 保存模板</span>
               <span className="text-[11px] text-zinc-400">本地自动持久化</span>
@@ -133,7 +143,7 @@ export const TemplateBar: React.FC = () => {
             </div>
 
             {/* Save Current as New Template */}
-            <form onSubmit={handleSaveNew} className="space-y-2 border-t border-zinc-100 pt-2.5">
+            <form ref={formRef} onSubmit={handleSaveNew} className="space-y-2 border-t border-zinc-100 pt-2.5">
               <div className="flex gap-1.5">
                 <Input
                   value={newName}

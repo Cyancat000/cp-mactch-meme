@@ -1,4 +1,5 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, computeCharacterPositions, computeEdgeGeometry } from '@/lib/layout'
+import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions, computeEdgeGeometry, unscaleContentCoordinate } from '@/lib/layout'
+import { resolveCharacterStyle } from '@/lib/characterStyle'
 import type {
   BackgroundConfig,
   CharacterNode,
@@ -6,7 +7,7 @@ import type {
   ContentImageItem,
   CornerOrCustomPosition,
   GlobalAvatarStyle,
-  IntroTextConfig,
+  ContentTextItem,
   LayoutConfig,
   LegendConfig,
   RelationType,
@@ -21,7 +22,7 @@ export interface ExportChartOptions {
   layout: LayoutConfig
   background: BackgroundConfig
   brand: WorkBrandConfig
-  intro: IntroTextConfig
+  contentTexts: ContentTextItem[]
   legend: LegendConfig
   contentImages: ContentImageItem[]
   contentScale: number
@@ -41,13 +42,6 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null)
     img.src = src
   })
-}
-
-function resolveBorderColor(c: CharacterNode, global: GlobalAvatarStyle): string {
-  const mode = c.borderColorMode ?? global.borderColorMode
-  if (mode === 'auto-avatar') return c.dominantColor || '#3f3f46'
-  if (mode === 'custom') return c.borderColorMode ? c.customBorderColor : global.customBorderColor
-  return '#3f3f46'
 }
 
 function drawRoundedRect(
@@ -92,37 +86,15 @@ function drawArrowHead(
   ctx.restore()
 }
 
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const paragraphs = text.split(/\r?\n/)
-  const lines: string[] = []
-  for (const para of paragraphs) {
-    if (!para) {
-      lines.push('')
-      continue
-    }
-    let current = ''
-    for (const ch of para) {
-      const test = current + ch
-      if (ctx.measureText(test).width > maxWidth && current) {
-        lines.push(current)
-        current = ch
-      } else {
-        current = test
-      }
-    }
-    if (current) lines.push(current)
-  }
-  return lines
-}
-
 function resolveBoxAnchor(
   position: CornerOrCustomPosition,
   boxW: number,
   boxH: number,
   customX: number,
-  customY: number
+  customY: number,
+  scale: number
 ): { x: number; y: number } {
-  const pad = 42
+  const pad = unscaleContentCoordinate(CONTENT_PADDING, CANVAS_WIDTH, scale)
   switch (position) {
     case 'top-left':
       return { x: pad, y: pad }
@@ -138,7 +110,10 @@ function resolveBoxAnchor(
       return { x: CANVAS_WIDTH - boxW - pad, y: CANVAS_HEIGHT - boxH - pad }
     case 'custom':
     default:
-      return { x: customX, y: customY }
+      return {
+        x: unscaleContentCoordinate(customX, CANVAS_WIDTH, scale),
+        y: unscaleContentCoordinate(customY, CANVAS_HEIGHT, scale),
+      }
   }
 }
 
@@ -151,7 +126,7 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     layout,
     background,
     brand,
-    intro,
+    contentTexts,
     legend,
     contentImages,
     contentScale,
@@ -243,7 +218,7 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
   ctx.translate(-CANVAS_WIDTH / 2, -CANVAS_HEIGHT / 2)
 
   const positions = computeCharacterPositions(characters, layout)
-  const charMap = new Map(characters.map((c) => [c.id, c]))
+  const styles = new Map(characters.map((c) => [c.id, resolveCharacterStyle(c, globalAvatar)]))
   const relMap = new Map(relations.map((r) => [r.id, r]))
 
   // 2. Uploaded Content Images
@@ -253,7 +228,7 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     if (!img) continue
     const w = item.baseWidth * item.scale
     const h = (img.height / img.width) * w
-    const { x, y } = resolveBoxAnchor(item.position, w, h, item.customX, item.customY)
+    const { x, y } = resolveBoxAnchor(item.position, w, h, item.customX, item.customY, contentScale)
     ctx.save()
     ctx.globalAlpha = item.opacity
     drawRoundedRect(ctx, x, y, w, h, item.borderRadius)
@@ -273,8 +248,8 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     }
 
     for (const edge of edges) {
-      const fromChar = charMap.get(edge.fromId)
-      const toChar = charMap.get(edge.toId)
+      const fromChar = styles.get(edge.fromId)
+      const toChar = styles.get(edge.toId)
       const fromPos = positions[edge.fromId]
       const toPos = positions[edge.toId]
       const rel = relMap.get(edge.relationId)
@@ -282,15 +257,15 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
 
       const pairKey = [edge.fromId, edge.toId].sort().join('::')
       const bucket = pairBuckets.get(pairKey) ?? [edge]
-      const idxInPair = bucket.findIndex((e) => e.id === edge.id)
+      const index = bucket.findIndex((e) => e.id === edge.id)
+      const idxInPair = edge.fromId > edge.toId ? bucket.length - 1 - index : index
 
-      const r1 = (fromChar.size ?? globalAvatar.size) / 2 + (fromChar.borderWidth ?? globalAvatar.borderWidth)
-      const r2 = (toChar.size ?? globalAvatar.size) / 2 + (toChar.borderWidth ?? globalAvatar.borderWidth)
+      const r1 = fromChar.size / 2 + fromChar.borderWidth
+      const r2 = toChar.size / 2 + toChar.borderWidth
 
       const geom = computeEdgeGeometry(fromPos, toPos, r1, r2, idxInPair, bucket.length, edge.curveOffset ?? 0)
-      const color = edge.customColor || rel.color
+      const { color, label: labelText } = rel
       const lineWidth = edge.lineWidth ?? 4.5
-      const labelText = edge.customLabel !== undefined && edge.customLabel !== null ? edge.customLabel : rel.label
 
       ctx.save()
       ctx.strokeStyle = color
@@ -340,10 +315,9 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     const pos = positions[c.id]
     if (!pos) continue
 
-    const diameter = c.size ?? globalAvatar.size
+    const style = styles.get(c.id)!
+    const { size: diameter, borderWidth, borderColor } = style
     const radius = diameter / 2
-    const borderWidth = c.borderWidth ?? globalAvatar.borderWidth
-    const borderColor = resolveBorderColor(c, globalAvatar)
     const img = avatarImgs[i]
 
     ctx.save()
@@ -356,11 +330,11 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
 
     if (img) {
       const baseScale = Math.max(diameter / img.width, diameter / img.height)
-      const scale = baseScale * (c.imageZoom || 1)
+      const scale = baseScale * style.imageZoom
       const dw = img.width * scale
       const dh = img.height * scale
-      const dx = pos.x - dw / 2 + (c.imageOffsetX || 0)
-      const dy = pos.y - dh / 2 + (c.imageOffsetY || 0)
+      const dx = pos.x - dw / 2 + style.imageOffsetX
+      const dy = pos.y - dh / 2 + style.imageOffsetY
       ctx.drawImage(img, dx, dy, dw, dh)
     }
     ctx.restore()
@@ -375,7 +349,7 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
       ctx.restore()
     }
 
-    if (globalAvatar.showName && c.showName && c.name.trim()) {
+    if (style.showName && c.name.trim()) {
       ctx.save()
       const fontSize = globalAvatar.nameFontSize
       ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`
@@ -396,32 +370,40 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     }
   }
 
-  // 5. Work Logo & Label (with independent brand.scale)
+  // 5. Work Logo & Label
   if (brand.enabled && (logoImg || brand.label.trim())) {
-    const s = brand.scale ?? 1
     ctx.save()
-    const logoSize = brand.logoSize * s
-    const labelSize = brand.labelSize * s
+    const { logoSize, labelSize } = brand
     ctx.font = `700 ${labelSize}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`
     const labelW = brand.label.trim() ? ctx.measureText(brand.label).width : 0
-    const gap = logoImg && labelW > 0 ? 14 * s : 0
+    const gap = logoImg && labelW > 0 ? 14 : 0
     const logoW = logoImg ? logoSize : 0
     const boxW = logoW + gap + labelW
     const boxH = Math.max(logoW, labelSize * 1.25)
-    const { x, y } = resolveBoxAnchor(brand.position, boxW, boxH, brand.customX, brand.customY)
+    const { x, y } = resolveBoxAnchor(brand.position, boxW, boxH, brand.customX, brand.customY, contentScale)
 
     if (logoImg) {
       const scale = Math.min(logoSize / logoImg.width, logoSize / logoImg.height)
       const dw = logoImg.width * scale
       const dh = logoImg.height * scale
-      ctx.drawImage(logoImg, x + (logoSize - dw) / 2, y + (boxH - dh) / 2, dw, dh)
+      ctx.drawImage(
+        logoImg,
+        x + (logoSize - dw) / 2 + brand.logoOffsetX / contentScale,
+        y + (boxH - dh) / 2 + brand.logoOffsetY / contentScale,
+        dw,
+        dh
+      )
     }
 
     if (brand.label.trim()) {
       ctx.fillStyle = brand.labelColor
       ctx.textAlign = 'left'
       ctx.textBaseline = 'middle'
-      ctx.fillText(brand.label, x + logoW + gap, y + boxH / 2 + 1)
+      ctx.fillText(
+        brand.label,
+        x + logoW + gap + brand.labelOffsetX / contentScale,
+        y + boxH / 2 + 1 + brand.labelOffsetY / contentScale
+      )
     }
     ctx.restore()
   }
@@ -437,7 +419,7 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     const pad = 16 * s
     const boxW = cols * colW + pad * 2
     const boxH = rows * itemH + pad * 2
-    const { x, y } = resolveBoxAnchor(legend.position, boxW, boxH, legend.customX, legend.customY)
+    const { x, y } = resolveBoxAnchor(legend.position, boxW, boxH, legend.customX, legend.customY, contentScale)
 
     drawRoundedRect(ctx, x, y, boxW, boxH, 12 * s)
     ctx.fillStyle = legend.bgColor
@@ -470,36 +452,31 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     ctx.restore()
   }
 
-  // 7. Intro Text (with independent intro.scale)
-  if (intro.enabled && intro.text.trim()) {
-    const s = intro.scale ?? 1
+  // 7. Free text: preserve explicit line breaks, including blank lines.
+  for (const item of contentTexts) {
+    if (!item.text.trim()) continue
+    const s = item.scale ?? 1
     ctx.save()
-    const fontSize = intro.fontSize * s
-    const maxWidth = intro.maxWidth * s
-    ctx.font = `500 ${fontSize}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`
-    const padX = 18 * s
-    const padY = 14 * s
-    const lines = wrapLines(ctx, intro.text, maxWidth - padX * 2)
+    const fontSize = item.fontSize * s
+    ctx.font = `500 ${fontSize}px ui-sans-serif, system-ui, sans-serif`
+    const padX = 16 * s
+    const padY = 12 * s
+    const lines = item.text.split(/\r\n?|\n/)
     const lineHeight = fontSize * 1.4
-    const boxW = Math.min(
-      maxWidth,
-      Math.max(...lines.map((l) => ctx.measureText(l).width), 80 * s) + padX * 2
-    )
+    const boxW = Math.max(...lines.map((line) => ctx.measureText(line).width)) + padX * 2
     const boxH = lines.length * lineHeight + padY * 2
-    const { x, y } = resolveBoxAnchor(intro.position, boxW, boxH, intro.customX, intro.customY)
+    const { x, y } = resolveBoxAnchor(item.position, boxW, boxH, item.customX, item.customY, contentScale)
 
     drawRoundedRect(ctx, x, y, boxW, boxH, 12 * s)
-    ctx.fillStyle = intro.bgColor
+    ctx.fillStyle = item.bgColor
     ctx.fill()
 
-    ctx.fillStyle = intro.color
-    ctx.textBaseline = 'top'
-    ctx.textAlign = intro.align
-    const textX =
-      intro.align === 'left' ? x + padX : intro.align === 'center' ? x + boxW / 2 : x + boxW - padX
-
+    ctx.fillStyle = item.color
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = item.align
+    const textX = item.align === 'left' ? x + padX : item.align === 'center' ? x + boxW / 2 : x + boxW - padX
     lines.forEach((line, idx) => {
-      ctx.fillText(line, textX, y + padY + idx * lineHeight)
+      ctx.fillText(line, textX, y + padY + (idx + 0.5) * lineHeight)
     })
     ctx.restore()
   }

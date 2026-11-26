@@ -35,7 +35,7 @@ export const ExportPanel: React.FC = () => {
         layout: state.layout,
         background: state.background,
         brand: state.brand,
-        intro: state.intro,
+        contentTexts: state.contentTexts,
         legend: state.legend,
         contentImages: state.contentImages,
         contentScale: state.contentScale,

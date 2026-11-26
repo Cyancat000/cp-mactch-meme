@@ -1,7 +1,6 @@
 import React from 'react'
 import {
   Trash2,
-  RotateCcw,
   User,
   ArrowRight,
   ArrowLeftRight,
@@ -10,8 +9,10 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { Button, Input, Label, SectionCard, SliderField, Switch } from '@/components/ui/primitives'
+import { RelationTagPicker } from '@/components/ui/RelationTagPicker'
 import { useChartStore } from '@/store/useChartStore'
 import type { ArrowType, BorderColorMode, CornerOrCustomPosition, EdgeLineStyle } from '@/types/chart'
+import { resolveCharacterStyle } from '@/lib/characterStyle'
 import { cn } from '@/lib/utils'
 
 const POSITIONS: { id: CornerOrCustomPosition; label: string }[] = [
@@ -34,6 +35,7 @@ export const LeftInspectorPanel: React.FC = () => {
     selectedEdgeId,
     selectedContentImageId,
     updateCharacter,
+    setCharacterStyleMode,
     removeCharacter,
     updateEdge,
     removeEdge,
@@ -66,11 +68,13 @@ export const LeftInspectorPanel: React.FC = () => {
 
   // 1. Character individual editor
   if (selectedChar) {
+    const followsGlobal = selectedChar.styleMode === 'global'
+    const style = resolveCharacterStyle(selectedChar, globalAvatar)
     return (
       <div className="space-y-3">
         <SectionCard
           title="单角色样式修改"
-          description={`正在单独修改：${selectedChar.name || '未命名角色'}`}
+          description={selectedChar.name || '未命名角色'}
         >
           <div className="flex items-center gap-2.5 rounded-md bg-zinc-50 p-2">
             <img
@@ -87,127 +91,134 @@ export const LeftInspectorPanel: React.FC = () => {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="left-char-name">角色名称</Label>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-zinc-500">显示名字</span>
-                <Switch
-                  checked={selectedChar.showName}
-                  onCheckedChange={(v) => updateCharacter(selectedChar.id, { showName: v })}
-                />
-              </div>
-            </div>
-            <Input
-              id="left-char-name"
-              value={selectedChar.name}
-              onChange={(e) => updateCharacter(selectedChar.id, { name: e.target.value })}
-              placeholder="输入角色名字"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>独立边框取色</Label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  { id: null, label: '全局' },
-                  { id: 'dark-gray', label: '深灰' },
-                  { id: 'auto-avatar', label: '头像取色' },
-                  { id: 'custom', label: '自定义' },
-                ] as { id: BorderColorMode | null; label: string }[]
-              ).map((opt) => (
-                <button
-                  key={String(opt.id)}
-                  type="button"
-                  onClick={() => updateCharacter(selectedChar.id, { borderColorMode: opt.id })}
-                  className={cn(
-                    'rounded-md border px-1.5 py-1.5 text-[11px] font-medium transition-colors',
-                    selectedChar.borderColorMode === opt.id
-                      ? 'border-zinc-900 bg-zinc-900 text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            {selectedChar.borderColorMode === 'custom' && (
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="color"
-                  value={selectedChar.customBorderColor}
-                  onChange={(e) =>
-                    updateCharacter(selectedChar.id, { customBorderColor: e.target.value })
-                  }
-                  className="h-8 w-10 cursor-pointer rounded border border-zinc-200 p-0.5"
-                />
-                <span className="font-mono text-xs text-zinc-500">
-                  {selectedChar.customBorderColor}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2.5 border-t border-zinc-100 pt-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-zinc-700">独立尺寸覆盖</span>
-              <button
+          <div role="group" aria-label="角色样式模式" className="grid grid-cols-2 gap-1.5">
+            {([
+              { id: 'global', label: '跟随全局' },
+              { id: 'individual', label: '单独设置' },
+            ] as const).map((mode) => (
+              <Button
+                key={mode.id}
                 type="button"
-                onClick={() =>
-                  updateCharacter(selectedChar.id, { size: null, borderWidth: null })
-                }
-                className="flex items-center gap-1 text-[11px] text-zinc-500 hover:text-zinc-900"
+                size="sm"
+                variant={selectedChar.styleMode === mode.id ? 'default' : 'outline'}
+                aria-pressed={selectedChar.styleMode === mode.id}
+                onClick={() => setCharacterStyleMode(selectedChar.id, mode.id)}
               >
-                <RotateCcw className="h-3 w-3" />
-                <span>恢复全局</span>
-              </button>
-            </div>
-            <SliderField
-              label="头像直径"
-              value={selectedChar.size ?? globalAvatar.size}
-              min={64}
-              max={240}
-              unit="px"
-              onChange={(v) => updateCharacter(selectedChar.id, { size: v })}
-            />
-            <SliderField
-              label="边框粗细"
-              value={selectedChar.borderWidth ?? globalAvatar.borderWidth}
-              min={0}
-              max={16}
-              unit="px"
-              onChange={(v) => updateCharacter(selectedChar.id, { borderWidth: v })}
-            />
+                {mode.label}
+              </Button>
+            ))}
           </div>
 
-          <div className="space-y-2.5 border-t border-zinc-100 pt-2">
-            <SliderField
-              label="头像内缩放"
-              value={selectedChar.imageZoom}
-              min={1}
-              max={2.5}
-              step={0.05}
-              unit="x"
-              onChange={(v) => updateCharacter(selectedChar.id, { imageZoom: v })}
-            />
-            <SliderField
-              label="水平偏移"
-              value={selectedChar.imageOffsetX}
-              min={-80}
-              max={80}
-              unit="px"
-              onChange={(v) => updateCharacter(selectedChar.id, { imageOffsetX: v })}
-            />
-            <SliderField
-              label="垂直偏移"
-              value={selectedChar.imageOffsetY}
-              min={-80}
-              max={80}
-              unit="px"
-              onChange={(v) => updateCharacter(selectedChar.id, { imageOffsetY: v })}
-            />
-          </div>
+          <fieldset disabled={followsGlobal} className="min-w-0 space-y-2.5 disabled:opacity-50">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="left-char-name">角色名称</Label>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-zinc-500">显示名字</span>
+                  <Switch
+                    checked={style.showName}
+                    onCheckedChange={(v) => updateCharacter(selectedChar.id, { showName: v })}
+                  />
+                </div>
+              </div>
+              <Input
+                id="left-char-name"
+                value={selectedChar.name}
+                onChange={(e) => updateCharacter(selectedChar.id, { name: e.target.value })}
+                placeholder="输入角色名字"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>独立边框取色</Label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'dark-gray', label: '深灰' },
+                    { id: 'auto-avatar', label: '头像取色' },
+                    { id: 'custom', label: '自定义' },
+                  ] as { id: BorderColorMode; label: string }[]
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateCharacter(selectedChar.id, { borderColorMode: opt.id })}
+                    className={cn(
+                      'rounded-md border px-1.5 py-1.5 text-[11px] font-medium transition-colors',
+                      style.borderColorMode === opt.id
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {style.borderColorMode === 'custom' && (
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="color"
+                    value={style.customBorderColor}
+                    onChange={(e) =>
+                      updateCharacter(selectedChar.id, { customBorderColor: e.target.value })
+                    }
+                    className="h-8 w-10 cursor-pointer rounded border border-zinc-200 p-0.5"
+                  />
+                  <span className="font-mono text-xs text-zinc-500">
+                    {style.customBorderColor}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2.5 border-t border-zinc-100 pt-2">
+              <Label>独立尺寸</Label>
+              <SliderField
+                label="头像直径"
+                value={style.size}
+                min={24}
+                max={240}
+                unit="px"
+                onChange={(v) => updateCharacter(selectedChar.id, { size: v })}
+              />
+              <SliderField
+                label="边框粗细"
+                value={style.borderWidth}
+                min={0}
+                max={16}
+                unit="px"
+                onChange={(v) => updateCharacter(selectedChar.id, { borderWidth: v })}
+              />
+            </div>
+
+            <div className="space-y-2.5 border-t border-zinc-100 pt-2">
+              <SliderField
+                label="头像内缩放"
+                value={style.imageZoom}
+                min={1}
+                max={2.5}
+                step={0.05}
+                unit="x"
+                onChange={(v) => updateCharacter(selectedChar.id, { imageZoom: v })}
+              />
+              <SliderField
+                label="水平偏移"
+                value={style.imageOffsetX}
+                min={-80}
+                max={80}
+                unit="px"
+                onChange={(v) => updateCharacter(selectedChar.id, { imageOffsetX: v })}
+              />
+              <SliderField
+                label="垂直偏移"
+                value={style.imageOffsetY}
+                min={-80}
+                max={80}
+                unit="px"
+                onChange={(v) => updateCharacter(selectedChar.id, { imageOffsetY: v })}
+              />
+            </div>
+          </fieldset>
 
           <Button
             type="button"
@@ -228,7 +239,6 @@ export const LeftInspectorPanel: React.FC = () => {
   if (selectedEdge) {
     const fromChar = characters.find((c) => c.id === selectedEdge.fromId)
     const toChar = characters.find((c) => c.id === selectedEdge.toId)
-    const rel = relations.find((r) => r.id === selectedEdge.relationId)
 
     return (
       <div className="space-y-3">
@@ -237,18 +247,12 @@ export const LeftInspectorPanel: React.FC = () => {
           description={`${fromChar?.name || '角色A'} → ${toChar?.name || '角色B'}`}
         >
           <div className="space-y-1.5">
-            <Label>所属关系类型</Label>
-            <select
+            <Label>关系标签</Label>
+            <RelationTagPicker
+              relations={relations}
               value={selectedEdge.relationId}
-              onChange={(e) => updateEdge(selectedEdge.id, { relationId: e.target.value })}
-              className="h-9 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs"
-            >
-              {relations.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
+              onChange={(relationId) => updateEdge(selectedEdge.id, { relationId })}
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -327,45 +331,6 @@ export const LeftInspectorPanel: React.FC = () => {
             unit="px"
             onChange={(v) => updateEdge(selectedEdge.id, { curveOffset: v })}
           />
-
-          <div className="space-y-1.5 border-t border-zinc-100 pt-2">
-            <div className="flex items-center justify-between">
-              <Label>独立颜色覆盖</Label>
-              {selectedEdge.customColor && (
-                <button
-                  type="button"
-                  onClick={() => updateEdge(selectedEdge.id, { customColor: null })}
-                  className="text-[11px] text-zinc-500 hover:text-zinc-900"
-                >
-                  恢复关系默认色
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                value={selectedEdge.customColor || rel?.color || '#e11d48'}
-                onChange={(e) => updateEdge(selectedEdge.id, { customColor: e.target.value })}
-                className="h-8 w-10 cursor-pointer rounded border border-zinc-200 p-0.5"
-              />
-              <span className="font-mono text-xs text-zinc-500">
-                {selectedEdge.customColor || '跟随关系默认'}
-              </span>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>独立标签文字（留空跟随关系名）</Label>
-            <Input
-              value={selectedEdge.customLabel ?? ''}
-              onChange={(e) =>
-                updateEdge(selectedEdge.id, {
-                  customLabel: e.target.value ? e.target.value : null,
-                })
-              }
-              placeholder={rel?.label || '跟随关系图例名'}
-            />
-          </div>
 
           <Button
             type="button"

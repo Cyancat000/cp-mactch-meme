@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ZoomIn, ZoomOut, RotateCcw, MousePointer, Link2, ArrowLeftRight } from 'lucide-react'
-import { CANVAS_HEIGHT, CANVAS_WIDTH, computeCharacterPositions, computeEdgeGeometry } from '@/lib/layout'
+import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions, computeEdgeGeometry, unscaleContentCoordinate } from '@/lib/layout'
+import { TemplateBar } from '@/components/TemplateBar'
 import { useChartStore } from '@/store/useChartStore'
-import type { CharacterNode, CornerOrCustomPosition } from '@/types/chart'
+import { resolveCharacterStyle } from '@/lib/characterStyle'
+import type { ContentTextItem, CornerOrCustomPosition } from '@/types/chart'
 import { cn } from '@/lib/utils'
 
-function getAnchorStyle(pos: CornerOrCustomPosition, customX: number, customY: number): React.CSSProperties {
-  const pad = 42
+function getAnchorStyle(pos: CornerOrCustomPosition, customX: number, customY: number, scale: number): React.CSSProperties {
+  const pad = unscaleContentCoordinate(CONTENT_PADDING, CANVAS_WIDTH, scale)
   switch (pos) {
     case 'top-left':
       return { left: pad, top: pad }
@@ -22,7 +24,10 @@ function getAnchorStyle(pos: CornerOrCustomPosition, customX: number, customY: n
       return { right: pad, bottom: pad }
     case 'custom':
     default:
-      return { left: customX, top: customY }
+      return {
+        left: unscaleContentCoordinate(customX, CANVAS_WIDTH, scale),
+        top: unscaleContentCoordinate(customY, CANVAS_HEIGHT, scale),
+      }
   }
 }
 
@@ -35,7 +40,8 @@ export const ChartCanvas: React.FC = () => {
     layout,
     background,
     brand,
-    intro,
+    contentTexts,
+    updateContentText,
     legend,
     contentImages,
     contentScale,
@@ -60,6 +66,7 @@ export const ChartCanvas: React.FC = () => {
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const dragOffsetRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 })
   const didDragRef = useRef(false)
+  const textDragRef = useRef<{ pointerId: number; x: number; y: number; clientX: number; clientY: number } | null>(null)
 
   useEffect(() => {
     const el = containerRef.current
@@ -85,7 +92,10 @@ export const ChartCanvas: React.FC = () => {
     [characters, layout]
   )
 
-  const charMap = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
+  const styles = useMemo(
+    () => new Map(characters.map((c) => [c.id, resolveCharacterStyle(c, globalAvatar)])),
+    [characters, globalAvatar]
+  )
   const relMap = useMemo(() => new Map(relations.map((r) => [r.id, r])), [relations])
 
   const computedEdges = useMemo(() => {
@@ -99,8 +109,8 @@ export const ChartCanvas: React.FC = () => {
 
     return edges
       .map((edge) => {
-        const fromChar = charMap.get(edge.fromId)
-        const toChar = charMap.get(edge.toId)
+        const fromChar = styles.get(edge.fromId)
+        const toChar = styles.get(edge.toId)
         const fromPos = positions[edge.fromId]
         const toPos = positions[edge.toId]
         const rel = relMap.get(edge.relationId)
@@ -108,26 +118,45 @@ export const ChartCanvas: React.FC = () => {
 
         const key = [edge.fromId, edge.toId].sort().join('::')
         const bucket = pairBuckets.get(key) ?? [edge]
-        const idx = bucket.findIndex((e) => e.id === edge.id)
+        const index = bucket.findIndex((e) => e.id === edge.id)
+        const idx = edge.fromId > edge.toId ? bucket.length - 1 - index : index
 
-        const r1 = (fromChar.size ?? globalAvatar.size) / 2 + (fromChar.borderWidth ?? globalAvatar.borderWidth)
-        const r2 = (toChar.size ?? globalAvatar.size) / 2 + (toChar.borderWidth ?? globalAvatar.borderWidth)
+        const r1 = fromChar.size / 2 + fromChar.borderWidth
+        const r2 = toChar.size / 2 + toChar.borderWidth
 
         const geom = computeEdgeGeometry(fromPos, toPos, r1, r2, idx, bucket.length, edge.curveOffset ?? 0)
         return { edge, rel, geom }
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
-  }, [edges, charMap, positions, relMap, globalAvatar.size, globalAvatar.borderWidth])
+  }, [edges, styles, positions, relMap])
 
-  const resolveBorderColor = useCallback(
-    (c: CharacterNode) => {
-      const mode = c.borderColorMode ?? globalAvatar.borderColorMode
-      if (mode === 'auto-avatar') return c.dominantColor || '#3f3f46'
-      if (mode === 'custom') return c.borderColorMode ? c.customBorderColor : globalAvatar.customBorderColor
-      return '#3f3f46'
-    },
-    [globalAvatar.borderColorMode, globalAvatar.customBorderColor]
-  )
+  const handlePointerDownText = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return
+    const stage = e.currentTarget.closest('[data-stage]')?.getBoundingClientRect()
+    if (!stage) return
+    const box = e.currentTarget.getBoundingClientRect()
+    textDragRef.current = {
+      pointerId: e.pointerId,
+      x: (box.left - stage.left) / effectiveScale,
+      y: (box.top - stage.top) / effectiveScale,
+      clientX: e.clientX,
+      clientY: e.clientY,
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const handlePointerMoveText = (e: React.PointerEvent<HTMLDivElement>, item: ContentTextItem) => {
+    const drag = textDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    const dx = (e.clientX - drag.clientX) / effectiveScale
+    const dy = (e.clientY - drag.clientY) / effectiveScale
+    if (dx === 0 && dy === 0 && item.position !== 'custom') return
+    updateContentText(item.id, {
+      position: 'custom',
+      customX: Math.max(0, Math.min(CANVAS_WIDTH - 24, drag.x + dx)),
+      customY: Math.max(0, Math.min(CANVAS_HEIGHT - 24, drag.y + dy)),
+    })
+  }
 
   const handlePointerDownNode = (e: React.PointerEvent, id: string) => {
     if (layout.mode !== 'free' || activeTool !== 'select') return
@@ -176,10 +205,10 @@ export const ChartCanvas: React.FC = () => {
   }, [background])
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-zinc-100/80">
+    <div className="relative flex h-full w-full flex-col bg-zinc-100/80">
       {/* Top Canvas Toolbar: 选择 / 连线 / 交换 */}
-      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white/95 px-3 py-1.5 backdrop-blur-sm">
-        <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5">
+      <div className="z-20 flex flex-wrap items-center justify-between gap-1.5 border-b border-zinc-200 bg-white px-2 py-1.5">
+        <div className="flex items-center rounded-lg bg-zinc-100 p-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => setActiveTool('select')}
@@ -191,7 +220,7 @@ export const ChartCanvas: React.FC = () => {
             )}
           >
             <MousePointer className="h-3.5 w-3.5" />
-            <span>选择</span>
+            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">选择</span>
           </button>
           <button
             type="button"
@@ -204,7 +233,7 @@ export const ChartCanvas: React.FC = () => {
             )}
           >
             <Link2 className="h-3.5 w-3.5" />
-            <span>连线</span>
+            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">连线</span>
           </button>
           <button
             type="button"
@@ -217,11 +246,11 @@ export const ChartCanvas: React.FC = () => {
             )}
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
-            <span>交换</span>
+            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">交换</span>
           </button>
         </div>
 
-        <div className="hidden text-xs text-zinc-500 sm:block">
+        <div className="hidden flex-1 truncate px-1 text-xs text-zinc-500 xl:block">
           {activeTool === 'connect' &&
             (connectSourceId ? '请点击第二个角色完成连线' : '依次点击两个角色创建连线')}
           {activeTool === 'swap' &&
@@ -232,8 +261,9 @@ export const ChartCanvas: React.FC = () => {
               : '点击头像、箭头或图片可在左侧单独修改样式')}
         </div>
 
-        {/* View Zoom controls */}
-        <div className="flex items-center gap-1">
+        {/* Template actions and view zoom */}
+        <div className="relative ml-auto flex shrink-0 items-center gap-1">
+          <TemplateBar />
           <button
             type="button"
             aria-label="缩小画布"
@@ -242,7 +272,7 @@ export const ChartCanvas: React.FC = () => {
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
-          <span className="w-10 text-center text-xs font-medium text-zinc-600 tabular-nums">
+          <span className="w-7 text-center text-xs font-medium text-zinc-600 tabular-nums sm:w-10">
             {Math.round(zoomMultiplier * 100)}%
           </span>
           <button
@@ -333,7 +363,7 @@ export const ChartCanvas: React.FC = () => {
                       setSelectedContentImageId(item.id)
                     }}
                     style={{
-                      ...getAnchorStyle(item.position, item.customX, item.customY),
+                      ...getAnchorStyle(item.position, item.customX, item.customY, contentScale),
                       width: item.baseWidth * item.scale,
                       opacity: item.opacity,
                       borderRadius: item.borderRadius,
@@ -361,8 +391,7 @@ export const ChartCanvas: React.FC = () => {
                 className="pointer-events-none absolute inset-0"
               >
                 <defs>
-                  {computedEdges.map(({ edge, rel }) => {
-                    const color = edge.customColor || rel.color
+                  {computedEdges.map(({ edge, rel: { color } }) => {
                     return (
                       <React.Fragment key={`m-${edge.id}`}>
                         <marker
@@ -394,13 +423,9 @@ export const ChartCanvas: React.FC = () => {
 
                 {computedEdges.map(({ edge, rel, geom }) => {
                   const pathD = `M ${geom.sx} ${geom.sy} Q ${geom.cx} ${geom.cy} ${geom.ex} ${geom.ey}`
-                  const color = edge.customColor || rel.color
+                  const { color, label: labelText } = rel
                   const lineWidth = edge.lineWidth ?? 4.5
                   const isSelected = selectedEdgeId === edge.id
-                  const labelText =
-                    edge.customLabel !== undefined && edge.customLabel !== null
-                      ? edge.customLabel
-                      : rel.label
                   const dashArray =
                     edge.lineStyle === 'dashed'
                       ? '12 10'
@@ -476,9 +501,8 @@ export const ChartCanvas: React.FC = () => {
               {characters.map((c) => {
                 const pos = positions[c.id]
                 if (!pos) return null
-                const diameter = c.size ?? globalAvatar.size
-                const borderWidth = c.borderWidth ?? globalAvatar.borderWidth
-                const borderColor = resolveBorderColor(c)
+                const style = styles.get(c.id)!
+                const { size: diameter, borderWidth, borderColor } = style
                 const isSelected = selectedCharacterId === c.id
                 const isSource = connectSourceId === c.id || swapSourceId === c.id
 
@@ -527,13 +551,13 @@ export const ChartCanvas: React.FC = () => {
                         alt={c.name}
                         draggable={false}
                         style={{
-                          transform: `translate(${c.imageOffsetX}px, ${c.imageOffsetY}px) scale(${c.imageZoom})`,
+                          transform: `translate(${style.imageOffsetX}px, ${style.imageOffsetY}px) scale(${style.imageZoom})`,
                         }}
                         className="h-full w-full object-cover"
                       />
                     </div>
 
-                    {globalAvatar.showName && c.showName && c.name.trim() && (
+                    {style.showName && c.name.trim() && (
                       <div
                         style={{
                           marginTop: 10,
@@ -550,12 +574,12 @@ export const ChartCanvas: React.FC = () => {
                 )
               })}
 
-              {/* Work Brand / Logo + Label (with independent brand.scale) */}
+              {/* Work Brand / Logo + Label */}
               {brand.enabled && (brand.logoUrl || brand.label.trim()) && (
                 <div
                   style={{
-                    ...getAnchorStyle(brand.position, brand.customX, brand.customY),
-                    gap: 14 * (brand.scale ?? 1),
+                    ...getAnchorStyle(brand.position, brand.customX, brand.customY, contentScale),
+                    gap: 14,
                   }}
                   className="pointer-events-none absolute flex items-center"
                 >
@@ -564,19 +588,21 @@ export const ChartCanvas: React.FC = () => {
                       src={brand.logoUrl}
                       alt="logo"
                       style={{
-                        width: brand.logoSize * (brand.scale ?? 1),
-                        height: brand.logoSize * (brand.scale ?? 1),
+                        width: brand.logoSize,
+                        height: brand.logoSize,
+                        transform: `translate(${brand.logoOffsetX / contentScale}px, ${brand.logoOffsetY / contentScale}px)`,
                       }}
-                      className="object-contain"
+                      className="shrink-0 object-contain"
                     />
                   )}
                   {brand.label.trim() && (
                     <span
                       style={{
-                        fontSize: brand.labelSize * (brand.scale ?? 1),
+                        fontSize: brand.labelSize,
                         color: brand.labelColor,
+                        transform: `translate(${brand.labelOffsetX / contentScale}px, ${brand.labelOffsetY / contentScale}px)`,
                       }}
-                      className="font-bold tracking-tight"
+                      className="font-bold tracking-tight whitespace-nowrap"
                     >
                       {brand.label}
                     </span>
@@ -588,7 +614,7 @@ export const ChartCanvas: React.FC = () => {
               {legend.enabled && relations.length > 0 && (
                 <div
                   style={{
-                    ...getAnchorStyle(legend.position, legend.customX, legend.customY),
+                    ...getAnchorStyle(legend.position, legend.customX, legend.customY, contentScale),
                     backgroundColor: legend.bgColor,
                     color: legend.textColor,
                     transform: `${
@@ -596,11 +622,7 @@ export const ChartCanvas: React.FC = () => {
                         ? 'translateX(-50%) '
                         : ''
                     }scale(${legend.scale ?? 1})`,
-                    transformOrigin: legend.position.includes('right')
-                      ? 'top right'
-                      : legend.position.includes('bottom')
-                        ? 'bottom left'
-                        : 'top left',
+                    transformOrigin: `${legend.position.endsWith('right') ? 'right' : legend.position.endsWith('center') ? 'center' : 'left'} ${legend.position.startsWith('bottom') ? 'bottom' : 'top'}`,
                     gridTemplateColumns: `repeat(${Math.max(1, legend.columns)}, minmax(0, 1fr))`,
                   }}
                   className="pointer-events-none absolute grid gap-x-4 gap-y-2 rounded-xl border border-zinc-900/10 p-4 shadow-xs"
@@ -617,22 +639,32 @@ export const ChartCanvas: React.FC = () => {
                 </div>
               )}
 
-              {/* Intro Text (with independent intro.scale) */}
-              {intro.enabled && intro.text.trim() && (
-                <div
-                  style={{
-                    ...getAnchorStyle(intro.position, intro.customX, intro.customY),
-                    backgroundColor: intro.bgColor,
-                    color: intro.color,
-                    fontSize: intro.fontSize * (intro.scale ?? 1),
-                    textAlign: intro.align,
-                    maxWidth: intro.maxWidth * (intro.scale ?? 1),
-                  }}
-                  className="pointer-events-none absolute rounded-xl px-4 py-3 font-medium whitespace-pre-wrap leading-snug"
-                >
-                  {intro.text}
-                </div>
-              )}
+              {/* Free text blocks stay draggable in any layout. */}
+              {contentTexts.filter((item) => item.text.trim()).map((item) => {
+                const scale = item.scale ?? 1
+                return (
+                  <div
+                    key={item.id}
+                    data-content-text={item.id}
+                    onPointerDown={handlePointerDownText}
+                    onPointerMove={(e) => handlePointerMoveText(e, item)}
+                    onLostPointerCapture={() => { textDragRef.current = null }}
+                    style={{
+                      ...getAnchorStyle(item.position, item.customX, item.customY, contentScale),
+                      backgroundColor: item.bgColor,
+                      color: item.color,
+                      fontSize: item.fontSize * scale,
+                      textAlign: item.align,
+                      padding: `${12 * scale}px ${16 * scale}px`,
+                      borderRadius: 12 * scale,
+                      lineHeight: 1.4,
+                    }}
+                    className="absolute w-max touch-none cursor-grab font-medium whitespace-pre active:cursor-grabbing"
+                  >
+                    {item.text.replace(/\r\n?/g, '\n')}{item.text.endsWith('\n') && '\u200b'}
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>

@@ -2,6 +2,13 @@ import type { CharacterNode, LayoutConfig } from '@/types/chart'
 
 export const CANVAS_WIDTH = 1200
 export const CANVAS_HEIGHT = 1200
+export const CONTENT_PADDING = 42
+
+// Convert a fixed on-canvas anchor to coordinates in the center-scaled layer.
+export function unscaleContentCoordinate(value: number, axisLength: number, scale: number) {
+  const center = axisLength / 2
+  return center + (value - center) / scale
+}
 
 export interface Point {
   x: number
@@ -71,75 +78,36 @@ export function computeCharacterPositions(
     return result
   }
 
-  // Square / Rectangular layout
-  if (layout.mode === 'square') {
-    if (layout.squareVariant === 'grid') {
-      const cols = Math.max(1, Math.min(layout.gridColumns, n))
-      const rows = Math.ceil(n / cols)
-      const totalW = layout.squareSpreadX * 2
-      const totalH = layout.squareSpreadY * 2
-      const stepX = cols > 1 ? totalW / (cols - 1) : 0
-      const stepY = rows > 1 ? totalH / (rows - 1) : 0
-      const startX = cols > 1 ? cx - totalW / 2 : cx
-      const startY = rows > 1 ? cy - totalH / 2 : cy
+  if (layout.mode === 'columns') {
+    const cols = Math.min(n, Math.max(2, Math.min(10, Math.round(layout.gridColumns))))
+    const rows = Math.ceil(n / cols)
+    const startX = cx - (cols - 1) * layout.gridColumnGap / 2
+    const startY = cy - (rows - 1) * layout.gridRowGap / 2
 
-      for (let i = 0; i < n; i++) {
-        const col = i % cols
-        const row = Math.floor(i / cols)
-        result[characters[i].id] = {
-          x: Math.round(startX + col * stepX),
-          y: Math.round(startY + row * stepY),
-        }
+    const place = (i: number, col: number, row: number) => {
+      result[characters[i].id] = {
+        x: startX + col * layout.gridColumnGap,
+        y: startY + row * layout.gridRowGap,
       }
-      return result
     }
-
-    // Perimeter mode: place characters evenly along the perimeter of a rectangle
-    const halfW = layout.squareSpreadX
-    const halfH = layout.squareSpreadY
-    const w = halfW * 2
-    const h = halfH * 2
-    const perimeter = 2 * (w + h)
-
-    if (n === 1) {
-      result[characters[0].id] = { x: cx, y: cy }
-      return result
-    }
-
-    // Start from top-left corner going clockwise
-    for (let i = 0; i < n; i++) {
-      const d = (perimeter * i) / n
-      let x = cx
-      let y = cy
-      if (d < w) {
-        // Top edge: left -> right
-        x = cx - halfW + d
-        y = cy - halfH
-      } else if (d < w + h) {
-        // Right edge: top -> bottom
-        x = cx + halfW
-        y = cy - halfH + (d - w)
-      } else if (d < 2 * w + h) {
-        // Bottom edge: right -> left
-        x = cx + halfW - (d - w - h)
-        y = cy + halfH
-      } else {
-        // Left edge: bottom -> top
-        x = cx - halfW
-        y = cy + halfH - (d - 2 * w - h)
+    if (layout.gridDirection === 'row') {
+      for (let i = 0; i < n; i++) place(i, i % cols, Math.floor(i / cols))
+    } else {
+      let i = 0
+      for (let col = 0; col < cols; col++) {
+        // Keep each requested column occupied when possible, leaving spare slots at the end.
+        const count = Math.min(rows, n - i - (cols - col - 1))
+        for (let row = 0; row < count; row++) place(i++, col, row)
       }
-      result[characters[i].id] = { x: Math.round(x), y: Math.round(y) }
     }
-    return result
   }
 
   return result
 }
 
 /**
- * Computes quadratic Bezier geometry for a connection edge, automatically
- * fanning out parallel edges between the same pair of nodes and stopping cleanly
- * outside each circular node's border.
+ * Bends connections toward the canvas center and gives short links extra clearance.
+ * Parallel edges are fanned around that default; endpoints remain outside the avatars.
  */
 export interface ComputedEdgePath {
   sx: number
@@ -170,14 +138,23 @@ export function computeEdgeGeometry(
   const nx = -uy
   const ny = ux
 
-  // Fan offset when multiple edges connect same two characters
-  const centeredIdx = edgeIndexInPair - (totalInPair - 1) / 2
-  const baseFan = centeredIdx * 68 + manualOffset
-
   const midX = (from.x + to.x) / 2
   const midY = (from.y + to.y) / 2
-  const ctrlX = midX + nx * baseFan
-  const ctrlY = midY + ny * baseFan
+  const signedCenterDistance = (CANVAS_WIDTH / 2 - midX) * nx + (CANVAS_HEIGHT / 2 - midY) * ny
+  // Tolerate small round-off near a diameter, and measure short links between avatar borders.
+  const centerClearance = Math.max(0, Math.abs(signedCenterDistance) - 8)
+  const gap = Math.max(0, dist - fromRadius - toRadius - 12)
+  const shortBoost = Math.max(0, 1 - gap / 240)
+  const inward = Math.sign(signedCenterDistance) * Math.min(
+    centerClearance * 0.82,
+    Math.max(24, dist * 0.16) + shortBoost * 112
+  )
+
+  // Keep the automatic bend separate from parallel and hand-tuned offsets.
+  const centeredIdx = edgeIndexInPair - (totalInPair - 1) / 2
+  const offset = inward + centeredIdx * 68 + manualOffset
+  const ctrlX = midX + nx * offset
+  const ctrlY = midY + ny * offset
 
   // Direction at start (towards control point) and at end (from control point)
   const sdx = ctrlX - from.x

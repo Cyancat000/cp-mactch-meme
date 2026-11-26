@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { LockOpen, Circle, Disc, Square, AlertTriangle } from 'lucide-react'
+import React, { useId, useRef, useState } from 'react'
+import { LockOpen, Circle, Disc, Columns3 } from 'lucide-react'
 import { Button, Label, SectionCard, SliderField, Switch } from '@/components/ui/primitives'
 import { useChartStore } from '@/store/useChartStore'
 import type { BorderColorMode, LayoutPreset } from '@/types/chart'
@@ -16,8 +16,17 @@ export const LayoutStylePanel: React.FC = () => {
     updateGlobalAvatar,
   } = useChartStore()
 
-  const [confirmingFree, setConfirmingFree] = useState(false)
+  const [pendingMode, setPendingMode] = useState<LayoutPreset | 'free' | null>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const dialogTitleId = useId()
+  const dialogDescriptionId = useId()
   const isFree = layout.mode === 'free'
+  const parameterPreset = layout.mode === 'free' ? (layout.lastPreset ?? 'circle') : layout.mode
+
+  const confirmMode = (mode: LayoutPreset | 'free') => {
+    setPendingMode(mode)
+    dialogRef.current?.showModal()
+  }
 
   return (
     <div className="space-y-3">
@@ -26,7 +35,7 @@ export const LayoutStylePanel: React.FC = () => {
         title="排版预设"
         description={
           isFree
-            ? '当前已锁定为自由编辑模式，可在画布直接拖拽每个角色'
+            ? '当前为自由编辑模式，可拖动角色，也可重新选择预设布局'
             : '选择自动排版方案，或转为自由编辑模式'
         }
       >
@@ -35,7 +44,7 @@ export const LayoutStylePanel: React.FC = () => {
             [
               { id: 'circle', label: '经典圆形', icon: Circle },
               { id: 'concentric', label: '同心双圈', icon: Disc },
-              { id: 'square', label: '方形排版', icon: Square },
+              { id: 'columns', label: '多列布局', icon: Columns3 },
             ] as { id: LayoutPreset; label: string; icon: React.FC<{ className?: string }> }[]
           ).map((item) => {
             const Icon = item.icon
@@ -44,14 +53,13 @@ export const LayoutStylePanel: React.FC = () => {
               <button
                 key={item.id}
                 type="button"
-                disabled={isFree}
-                onClick={() => setPresetLayout(item.id)}
+                onClick={() => isFree ? confirmMode(item.id) : setPresetLayout(item.id)}
+                aria-pressed={active}
                 className={cn(
                   'flex flex-col items-center gap-1 rounded-lg border px-2 py-2.5 text-xs font-medium transition-colors',
                   active
                     ? 'border-zinc-900 bg-zinc-900 text-white'
-                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50',
-                  isFree && 'cursor-not-allowed opacity-45'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
                 )}
               >
                 <Icon className="h-4 w-4" />
@@ -61,167 +69,158 @@ export const LayoutStylePanel: React.FC = () => {
           })}
         </div>
 
-        {/* Preset-specific distance / geometry sliders */}
-        {layout.mode === 'circle' && (
-          <div className="space-y-2.5 pt-1">
-            <SliderField
-              label="圆环半径 / 距离"
-              value={layout.circleRadius}
-              min={160}
-              max={480}
-              unit="px"
-              onChange={(v) => updateLayout({ circleRadius: v })}
-            />
-            <SliderField
-              label="起始角度"
-              value={layout.circleStartAngle}
-              min={-180}
-              max={180}
-              unit="°"
-              onChange={(v) => updateLayout({ circleStartAngle: v })}
-            />
-          </div>
-        )}
-
-        {layout.mode === 'concentric' && (
-          <div className="space-y-2.5 pt-1">
-            <SliderField
-              label="内圈角色数"
-              value={Math.min(layout.innerCount, Math.max(1, characters.length))}
-              min={1}
-              max={Math.max(1, characters.length)}
-              onChange={(v) => updateLayout({ innerCount: v })}
-            />
-            <SliderField
-              label="内圈半径"
-              value={layout.innerRadius}
-              min={90}
-              max={320}
-              unit="px"
-              onChange={(v) => updateLayout({ innerRadius: v })}
-            />
-            <SliderField
-              label="外圈半径"
-              value={layout.outerRadius}
-              min={240}
-              max={500}
-              unit="px"
-              onChange={(v) => updateLayout({ outerRadius: v })}
-            />
-            <SliderField
-              label="外圈旋转角度"
-              value={layout.outerStartAngle}
-              min={-180}
-              max={180}
-              unit="°"
-              onChange={(v) => updateLayout({ outerStartAngle: v })}
-            />
-          </div>
-        )}
-
-        {layout.mode === 'square' && (
-          <div className="space-y-2.5 pt-1">
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  { id: 'perimeter', label: '矩形四边环绕' },
-                  { id: 'grid', label: '规则矩阵网格' },
-                ] as const
-              ).map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => updateLayout({ squareVariant: v.id })}
-                  className={cn(
-                    'rounded-md border px-2 py-1.5 text-xs font-medium',
-                    layout.squareVariant === v.id
-                      ? 'border-zinc-900 bg-zinc-100 text-zinc-950'
-                      : 'border-zinc-200 text-zinc-600'
-                  )}
-                >
-                  {v.label}
-                </button>
-              ))}
-            </div>
-            <SliderField
-              label="横向跨度"
-              value={layout.squareSpreadX}
-              min={180}
-              max={480}
-              unit="px"
-              onChange={(v) => updateLayout({ squareSpreadX: v })}
-            />
-            <SliderField
-              label="纵向跨度"
-              value={layout.squareSpreadY}
-              min={180}
-              max={480}
-              unit="px"
-              onChange={(v) => updateLayout({ squareSpreadY: v })}
-            />
-            {layout.squareVariant === 'grid' && (
+        <fieldset disabled={isFree} className="min-w-0 disabled:opacity-45" aria-label="预设布局参数">
+          {/* Preset-specific distance / geometry sliders */}
+          {parameterPreset === 'circle' && (
+            <div className="space-y-2.5 pt-1">
               <SliderField
-                label="每行列数"
+                label="圆环半径 / 距离"
+                value={layout.circleRadius}
+                min={160}
+                max={1080}
+                unit="px"
+                onChange={(v) => updateLayout({ circleRadius: v })}
+              />
+              <p className="text-[11px] leading-relaxed text-zinc-500">
+                角色较多时，可增大半径并调小「全局头像直径」。如果角色超出画布，可降低画布底部的「内容比例」。
+              </p>
+              <SliderField
+                label="起始角度"
+                value={layout.circleStartAngle}
+                min={-180}
+                max={180}
+                unit="°"
+                onChange={(v) => updateLayout({ circleStartAngle: v })}
+              />
+            </div>
+          )}
+
+          {parameterPreset === 'concentric' && (
+            <div className="space-y-2.5 pt-1">
+              <SliderField
+                label="内圈角色数"
+                value={Math.min(layout.innerCount, Math.max(1, characters.length))}
+                min={1}
+                max={Math.max(1, characters.length)}
+                onChange={(v) => updateLayout({ innerCount: v })}
+              />
+              <SliderField
+                label="内圈半径"
+                value={layout.innerRadius}
+                min={90}
+                max={320}
+                unit="px"
+                onChange={(v) => updateLayout({ innerRadius: v })}
+              />
+              <SliderField
+                label="外圈半径"
+                value={layout.outerRadius}
+                min={240}
+                max={500}
+                unit="px"
+                onChange={(v) => updateLayout({ outerRadius: v })}
+              />
+              <SliderField
+                label="外圈旋转角度"
+                value={layout.outerStartAngle}
+                min={-180}
+                max={180}
+                unit="°"
+                onChange={(v) => updateLayout({ outerStartAngle: v })}
+              />
+            </div>
+          )}
+
+          {parameterPreset === 'columns' && (
+            <div className="space-y-2.5 pt-1">
+              <SliderField
+                label="列数"
                 value={layout.gridColumns}
                 min={2}
-                max={6}
+                max={10}
                 onChange={(v) => updateLayout({ gridColumns: v })}
               />
-            )}
-          </div>
-        )}
-
-        {/* Irreversible Free Mode Switch */}
-        {!isFree ? (
-          !confirmingFree ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full border-amber-300 bg-amber-50/70 text-amber-900 hover:bg-amber-100"
-              onClick={() => setConfirmingFree(true)}
-            >
-              <LockOpen className="h-3.5 w-3.5" />
-              <span>转为自由编辑模式（不可逆）</span>
-            </Button>
-          ) : (
-            <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5">
-              <div className="flex items-start gap-2 text-xs text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <span>
-                  确认转为自由模式？转换后将保留当前坐标并允许自由拖拽头像，但无法切回自动预设排版。
-                </span>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  className="flex-1"
-                  onClick={() => {
-                    convertToFreeMode()
-                    setConfirmingFree(false)
-                  }}
-                >
-                  确认转换
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => setConfirmingFree(false)}
-                >
-                  取消
-                </Button>
+              <SliderField
+                label="列间距"
+                value={layout.gridColumnGap}
+                min={32}
+                max={760}
+                unit="px"
+                onChange={(v) => updateLayout({ gridColumnGap: v })}
+              />
+              <SliderField
+                label="行间距"
+                value={layout.gridRowGap}
+                min={32}
+                max={760}
+                unit="px"
+                onChange={(v) => updateLayout({ gridRowGap: v })}
+              />
+              <div role="group" aria-label="排列方向" className="grid grid-cols-2 gap-1.5">
+                {([
+                  { id: 'column', label: '纵向优先' },
+                  { id: 'row', label: '横向优先' },
+                ] as const).map((direction) => (
+                  <Button
+                    key={direction.id}
+                    type="button"
+                    size="sm"
+                    variant={layout.gridDirection === direction.id ? 'default' : 'outline'}
+                    aria-pressed={layout.gridDirection === direction.id}
+                    onClick={() => updateLayout({ gridDirection: direction.id })}
+                  >
+                    {direction.label}
+                  </Button>
+                ))}
               </div>
             </div>
-          )
-        ) : (
-          <div className="rounded-md bg-zinc-100 px-3 py-2 text-xs font-medium text-zinc-700">
-            已开启自由编辑模式：切换到「选择/拖拽」工具即可任意拖动头像。
+          )}
+        </fieldset>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-full"
+          disabled={isFree}
+          onClick={() => confirmMode('free')}
+        >
+          <LockOpen className="h-3.5 w-3.5" />
+          自由编辑模式
+        </Button>
+
+        <dialog
+          ref={dialogRef}
+          aria-labelledby={dialogTitleId}
+          aria-describedby={dialogDescriptionId}
+          onClose={() => setPendingMode(null)}
+          className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm space-y-4 rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-xl backdrop:bg-black/40"
+        >
+          <h3 id={dialogTitleId} className="text-sm font-semibold">
+            {pendingMode === 'free' ? '切换到自由编辑模式' : '切换到预设布局'}
+          </h3>
+          <p id={dialogDescriptionId} className="text-sm text-zinc-600">
+            {pendingMode === 'free'
+              ? '自由编辑模式下可自由移动，但是预设布局参数将不可用。'
+              : '将舍弃自由编辑的内容并重新排版，确认修改为预设布局吗？'}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => dialogRef.current?.close()}>
+              取消
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                if (pendingMode === 'free') convertToFreeMode()
+                else if (pendingMode) setPresetLayout(pendingMode)
+                dialogRef.current?.close()
+              }}
+            >
+              确定
+            </Button>
           </div>
-        )}
+        </dialog>
       </SectionCard>
 
       {/* Global Avatar Parameters */}
@@ -229,7 +228,7 @@ export const LayoutStylePanel: React.FC = () => {
         <SliderField
           label="全局头像大小"
           value={globalAvatar.size}
-          min={64}
+          min={24}
           max={220}
           unit="px"
           onChange={(v) => updateGlobalAvatar({ size: v })}

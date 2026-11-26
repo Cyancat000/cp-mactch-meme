@@ -5,11 +5,9 @@ import {
   GitBranch,
   Layers,
   Download,
-  HeartHandshake,
   SlidersHorizontal,
 } from 'lucide-react'
 import { ChartCanvas } from '@/components/ChartCanvas'
-import { TemplateBar } from '@/components/TemplateBar'
 import { LeftInspectorPanel } from '@/components/panels/LeftInspectorPanel'
 import { CharactersPanel } from '@/components/panels/CharactersPanel'
 import { LayoutStylePanel } from '@/components/panels/LayoutStylePanel'
@@ -84,25 +82,6 @@ export function App() {
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-zinc-50 text-zinc-950">
-      {/* Top Header with Template Switcher */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 bg-white px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-white">
-            <HeartHandshake className="h-4 w-4" />
-          </div>
-          <div className="flex min-w-0 items-baseline gap-2">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-zinc-950">
-              CP连线制作器
-            </h1>
-            <span className="hidden text-xs text-zinc-400 md:inline">
-              左侧修改单项样式 · 右侧调整全局设置
-            </span>
-          </div>
-        </div>
-
-        <TemplateBar />
-      </header>
-
       {/* Main Responsive Workspace:
           Desktop (lg+): 3 columns [Left Individual Inspector] | [Center Canvas] | [Right Global Panels]
           Mobile (375px - md): Stacked [Top Canvas] + [Bottom Tabbed Panels including 单项 tab]

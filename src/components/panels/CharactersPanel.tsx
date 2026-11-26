@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react'
 import { ClipboardPaste, ImagePlus, Trash2 } from 'lucide-react'
 import { Button, SectionCard } from '@/components/ui/primitives'
 import { useChartStore } from '@/store/useChartStore'
+import { resolveCharacterStyle } from '@/lib/characterStyle'
 import { cn } from '@/lib/utils'
 
 export const CharactersPanel: React.FC = () => {
@@ -148,14 +149,7 @@ export const CharactersPanel: React.FC = () => {
           <div className="grid grid-cols-4 gap-2">
             {characters.map((c) => {
               const isSelected = c.id === selectedCharacterId
-              const borderColor =
-                (c.borderColorMode ?? globalAvatar.borderColorMode) === 'auto-avatar'
-                  ? c.dominantColor
-                  : (c.borderColorMode ?? globalAvatar.borderColorMode) === 'custom'
-                    ? c.borderColorMode
-                      ? c.customBorderColor
-                      : globalAvatar.customBorderColor
-                    : '#3f3f46'
+              const { borderColor } = resolveCharacterStyle(c, globalAvatar)
 
               return (
                 <button

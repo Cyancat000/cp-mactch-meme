@@ -1,4 +1,4 @@
-export type LayoutPreset = 'circle' | 'concentric' | 'square'
+export type LayoutPreset = 'circle' | 'concentric' | 'columns'
 export type LayoutMode = LayoutPreset | 'free'
 
 export type BorderColorMode = 'dark-gray' | 'auto-avatar' | 'custom'
@@ -6,13 +6,16 @@ export type ArrowType = 'none' | 'single' | 'double'
 export type EdgeLineStyle = 'solid' | 'dashed' | 'dotted'
 export type BackgroundType = 'solid' | 'gradient' | 'image'
 
+export type CharacterStyleMode = 'global' | 'individual'
+
 export interface CharacterNode {
   id: string
   name: string
   showName: boolean
   avatarUrl: string
   dominantColor: string
-  // Individual override controls (null = follow global)
+  styleMode: CharacterStyleMode
+  // Null values are inherited until individual settings are first initialized.
   size: number | null
   borderWidth: number | null
   borderColorMode: BorderColorMode | null
@@ -41,8 +44,6 @@ export interface ConnectionEdge {
   // Individual style overrides
   lineWidth?: number
   lineStyle?: EdgeLineStyle
-  customColor?: string | null
-  customLabel?: string | null
   curveOffset?: number
 }
 
@@ -59,6 +60,7 @@ export interface GlobalAvatarStyle {
 
 export interface LayoutConfig {
   mode: LayoutMode
+  lastPreset?: LayoutPreset
   // Circle
   circleRadius: number
   circleStartAngle: number
@@ -68,11 +70,11 @@ export interface LayoutConfig {
   outerRadius: number
   innerStartAngle: number
   outerStartAngle: number
-  // Square / Rectangle perimeter or grid
-  squareVariant: 'perimeter' | 'grid'
-  squareSpreadX: number
-  squareSpreadY: number
+  // Fixed-spacing grid
   gridColumns: number
+  gridColumnGap: number
+  gridRowGap: number
+  gridDirection: 'column' | 'row'
 }
 
 export interface BackgroundConfig {
@@ -101,17 +103,20 @@ export interface WorkBrandConfig {
   enabled: boolean
   logoUrl: string | null
   logoSize: number
+  logoOffsetX: number
+  logoOffsetY: number
   label: string
   labelSize: number
+  labelOffsetX: number
+  labelOffsetY: number
   labelColor: string
-  scale: number
   position: CornerOrCustomPosition
   customX: number
   customY: number
 }
 
-export interface IntroTextConfig {
-  enabled: boolean
+export interface ContentTextItem {
+  id: string
   text: string
   fontSize: number
   color: string
@@ -121,7 +126,6 @@ export interface IntroTextConfig {
   position: CornerOrCustomPosition
   customX: number
   customY: number
-  maxWidth: number
 }
 
 export interface LegendConfig {
@@ -156,7 +160,7 @@ export interface ChartDocumentData {
   layout: LayoutConfig
   background: BackgroundConfig
   brand: WorkBrandConfig
-  intro: IntroTextConfig
+  contentTexts: ContentTextItem[]
   legend: LegendConfig
   contentImages: ContentImageItem[]
   contentScale: number

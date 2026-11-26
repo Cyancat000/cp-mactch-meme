@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Plus, Trash2, ArrowRight, ArrowLeftRight, Minus, Link2 } from 'lucide-react'
 import { Button, Input, Label, SectionCard, Switch } from '@/components/ui/primitives'
+import { RelationTagPicker } from '@/components/ui/RelationTagPicker'
 import { useChartStore } from '@/store/useChartStore'
 import type { ArrowType } from '@/types/chart'
 import { cn } from '@/lib/utils'
@@ -39,6 +40,7 @@ export const RelationsPanel: React.FC = () => {
 
   const charMap = new Map(characters.map((c) => [c.id, c]))
   const relMap = new Map(relations.map((r) => [r.id, r]))
+  const activeRelation = relMap.get(activeRelationId)
 
   const handleAddRelation = (e: React.FormEvent) => {
     e.preventDefault()
@@ -51,13 +53,14 @@ export const RelationsPanel: React.FC = () => {
     <div className="space-y-3">
       {/* 1. Define Relation Labels & Colors */}
       <SectionCard
-        title="1. 关系类型与图例"
-        description="先添加颜色和对应关系标识，再选择角色进行计算连线"
+        title="1. 关系标签与图例"
+        description="添加标签后直接点选。新连线会同时使用该标签的名称和颜色。"
       >
         <form onSubmit={handleAddRelation} className="space-y-2">
           <div className="flex gap-2">
             <input
               type="color"
+              aria-label="新标签颜色"
               value={newColor}
               onChange={(e) => setNewColor(e.target.value)}
               className="h-9 w-10 shrink-0 cursor-pointer rounded-md border border-zinc-200 p-0.5"
@@ -65,7 +68,7 @@ export const RelationsPanel: React.FC = () => {
             <Input
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
-              placeholder="输入关系标识，如：双箭头 / 宿敌"
+              placeholder="输入新标签名称，如：宿敌"
             />
             <Button type="submit" size="sm" className="h-9 shrink-0">
               <Plus className="h-4 w-4" />
@@ -88,48 +91,35 @@ export const RelationsPanel: React.FC = () => {
           </div>
         </form>
 
-        <div className="space-y-1.5 pt-1">
-          {relations.map((rel) => {
-            const active = rel.id === activeRelationId
-            return (
-              <div
-                key={rel.id}
-                onClick={() => setActiveRelationId(rel.id)}
-                className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-md border p-1.5 transition-colors',
-                  active
-                    ? 'border-zinc-900 bg-zinc-50'
-                    : 'border-zinc-200 bg-white hover:bg-zinc-50'
-                )}
+        <RelationTagPicker relations={relations} value={activeRelationId} onChange={setActiveRelationId} />
+        {activeRelation && (
+          <div className="space-y-1.5 rounded-md border border-zinc-200 p-2">
+            <Label>修改选中的标签</Label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                aria-label="标签颜色"
+                value={activeRelation.color}
+                onChange={(e) => updateRelation(activeRelation.id, { color: e.target.value })}
+                className="h-8 w-8 shrink-0 cursor-pointer rounded border border-zinc-200 p-0.5"
+              />
+              <Input
+                aria-label="标签名称"
+                value={activeRelation.label}
+                onChange={(e) => updateRelation(activeRelation.id, { label: e.target.value })}
+                className="h-8"
+              />
+              <button
+                type="button"
+                aria-label={`删除标签 ${activeRelation.label}`}
+                onClick={() => removeRelation(activeRelation.id)}
+                className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
               >
-                <input
-                  type="color"
-                  value={rel.color}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => updateRelation(rel.id, { color: e.target.value })}
-                  className="h-6 w-7 shrink-0 cursor-pointer rounded border-0 p-0"
-                />
-                <input
-                  type="text"
-                  value={rel.label}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => updateRelation(rel.id, { label: e.target.value })}
-                  className="min-w-0 flex-1 bg-transparent text-xs font-medium text-zinc-900 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    removeRelation(rel.id)
-                  }}
-                  className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )
-          })}
-        </div>
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center justify-between border-t border-zinc-100 pt-2">
           <span className="text-xs font-medium text-zinc-700">画布显示关系图例</span>
@@ -239,7 +229,7 @@ export const RelationsPanel: React.FC = () => {
       {/* 3. Existing Edges List (click to edit in left panel) */}
       <SectionCard
         title={`已连接关系 (${edges.length})`}
-        description="点击任意连线可在左侧单独修改箭头、线型、粗细与颜色"
+        description="点击任意连线可在左侧换标签，或调整箭头、线型与粗细"
       >
         {edges.length === 0 ? (
           <p className="py-2 text-center text-xs text-zinc-400">暂无连线</p>
@@ -252,8 +242,6 @@ export const RelationsPanel: React.FC = () => {
               if (!from || !to || !rel) return null
               const arrowSymbol =
                 edge.arrowType === 'double' ? '↔' : edge.arrowType === 'single' ? '→' : '—'
-              const color = edge.customColor || rel.color
-              const label = edge.customLabel || rel.label
 
               return (
                 <div
@@ -268,13 +256,13 @@ export const RelationsPanel: React.FC = () => {
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span
-                      style={{ backgroundColor: color }}
+                      style={{ backgroundColor: rel.color }}
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
                     />
                     <span className="truncate font-medium text-zinc-900">{from.name}</span>
                     <span className="text-zinc-400">{arrowSymbol}</span>
                     <span className="truncate font-medium text-zinc-900">{to.name}</span>
-                    <span className="truncate text-[11px] text-zinc-500">({label})</span>
+                    <span className="truncate text-[11px] font-medium" style={{ color: rel.color }}>({rel.label})</span>
                   </div>
                   <button
                     type="button"
