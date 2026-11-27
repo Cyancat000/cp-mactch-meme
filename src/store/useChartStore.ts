@@ -223,11 +223,11 @@ function createBaseDocument(withDemo: boolean): ChartDocumentData {
       overlayOpacity: 0,
     },
     brand: {
-      enabled: true,
+      enabled: withDemo,
       logoUrl: null,
       logoSize: 56,
       ...DEFAULT_BRAND_OFFSETS,
-      label: '角色关系连线表',
+      label: withDemo ? '角色关系连线表' : '',
       labelSize: 32,
       labelColor: '#18181b',
       position: 'top-left',
@@ -247,7 +247,7 @@ function createBaseDocument(withDemo: boolean): ChartDocumentData {
       customY: 1080,
     }] : [],
     legend: {
-      enabled: true,
+      enabled: withDemo,
       scale: 1,
       position: 'top-right',
       customX: 900,
@@ -262,6 +262,14 @@ function createBaseDocument(withDemo: boolean): ChartDocumentData {
   }
 }
 
+const BLANK_TEMPLATE: ChartTemplate = {
+  id: 'tpl-blank',
+  name: '空白模板',
+  isBuiltIn: true,
+  updatedAt: 0,
+  data: createBaseDocument(false),
+}
+
 const BUILTIN_TEMPLATES: ChartTemplate[] = [
   {
     id: 'tpl-demo',
@@ -270,13 +278,7 @@ const BUILTIN_TEMPLATES: ChartTemplate[] = [
     updatedAt: 1,
     data: createBaseDocument(true),
   },
-  {
-    id: 'tpl-blank',
-    name: '空白模板',
-    isBuiltIn: true,
-    updatedAt: 0,
-    data: createBaseDocument(false),
-  },
+  BLANK_TEMPLATE,
 ]
 
 function loadStoredTemplates(): ChartTemplate[] {
@@ -474,11 +476,11 @@ export interface ChartState extends ChartDocumentData {
 }
 
 const initialTemplates = loadStoredTemplates()
-const initialActiveId =
-  (typeof localStorage !== 'undefined' && localStorage.getItem(ACTIVE_TEMPLATE_STORAGE_KEY)) ||
-  'tpl-demo'
+const storedActiveId = typeof localStorage !== 'undefined'
+  ? localStorage.getItem(ACTIVE_TEMPLATE_STORAGE_KEY)
+  : null
 const initialActiveTpl =
-  initialTemplates.find((t) => t.id === initialActiveId) ?? initialTemplates[0]
+  initialTemplates.find((t) => t.id === storedActiveId) ?? BLANK_TEMPLATE
 
 export const useChartStore = create<ChartState>((set, get) => ({
   ...structuredClone(initialActiveTpl.data),
@@ -496,8 +498,8 @@ export const useChartStore = create<ChartState>((set, get) => ({
   swapSourceId: null,
 
   exportResolution: 2400,
-  includeSourceFooterWithArrows: true,
-  includeSourceFooterTemplate: true,
+  includeSourceFooterWithArrows: false,
+  includeSourceFooterTemplate: false,
   showTemplateTips: true,
 
   switchTemplate: (id) => {
