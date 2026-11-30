@@ -405,6 +405,7 @@ export interface ChartState extends ChartDocumentData {
   selectedCharacterId: string | null
   selectedEdgeId: string | null
   selectedContentImageId: string | null
+  selectedContentTextId: string | null
   activeTool: InteractionTool
   activeRelationId: string
   activeArrowType: ArrowType
@@ -463,6 +464,7 @@ export interface ChartState extends ChartDocumentData {
   setSelectedCharacterId: (id: string | null) => void
   setSelectedEdgeId: (id: string | null) => void
   setSelectedContentImageId: (id: string | null) => void
+  setSelectedContentTextId: (id: string | null) => void
   setActiveTool: (tool: InteractionTool) => void
   setActiveRelationId: (id: string) => void
   setActiveArrowType: (arrow: ArrowType) => void
@@ -482,15 +484,20 @@ const storedActiveId = typeof localStorage !== 'undefined'
 const initialActiveTpl =
   initialTemplates.find((t) => t.id === storedActiveId) ?? BLANK_TEMPLATE
 
+const emptySelection = {
+  selectedCharacterId: null,
+  selectedEdgeId: null,
+  selectedContentImageId: null,
+  selectedContentTextId: null,
+}
+
 export const useChartStore = create<ChartState>((set, get) => ({
   ...structuredClone(initialActiveTpl.data),
 
   templates: initialTemplates,
   activeTemplateId: initialActiveTpl.id,
 
-  selectedCharacterId: null,
-  selectedEdgeId: null,
-  selectedContentImageId: null,
+  ...emptySelection,
   activeTool: 'select',
   activeRelationId: initialActiveTpl.data.relations[0]?.id ?? DEFAULT_RELATIONS[0].id,
   activeArrowType: 'double',
@@ -514,9 +521,7 @@ export const useChartStore = create<ChartState>((set, get) => ({
     set({
       ...cloned,
       activeTemplateId: id,
-      selectedCharacterId: null,
-      selectedEdgeId: null,
-      selectedContentImageId: null,
+      ...emptySelection,
       connectSourceId: null,
       swapSourceId: null,
       activeRelationId: cloned.relations[0]?.id ?? '',
@@ -599,9 +604,8 @@ export const useChartStore = create<ChartState>((set, get) => ({
 
     set((state) => ({
       characters: [...state.characters, ...created],
+      ...emptySelection,
       selectedCharacterId: created[created.length - 1]?.id ?? state.selectedCharacterId,
-      selectedEdgeId: null,
-      selectedContentImageId: null,
     }))
     return created.length
   },
@@ -729,7 +733,7 @@ export const useChartStore = create<ChartState>((set, get) => ({
         customX: 420 + offset,
         customY: 520 + offset,
       }
-      return { contentTexts: [...state.contentTexts, item] }
+      return { contentTexts: [...state.contentTexts, item], ...emptySelection, selectedContentTextId: id }
     })
     return id
   },
@@ -740,7 +744,10 @@ export const useChartStore = create<ChartState>((set, get) => ({
     })),
 
   removeContentText: (id) =>
-    set((state) => ({ contentTexts: state.contentTexts.filter((item) => item.id !== id) })),
+    set((state) => ({
+      contentTexts: state.contentTexts.filter((item) => item.id !== id),
+      selectedContentTextId: state.selectedContentTextId === id ? null : state.selectedContentTextId,
+    })),
 
   updateLegend: (patch) =>
     set((state) => ({ legend: { ...state.legend, ...patch } })),
@@ -762,9 +769,8 @@ export const useChartStore = create<ChartState>((set, get) => ({
     }
     set((state) => ({
       contentImages: [...state.contentImages, item],
+      ...emptySelection,
       selectedContentImageId: item.id,
-      selectedCharacterId: null,
-      selectedEdgeId: null,
     }))
   },
 
@@ -825,9 +831,8 @@ export const useChartStore = create<ChartState>((set, get) => ({
     }
     set((s) => ({
       edges: [...s.edges, edge],
+      ...emptySelection,
       selectedEdgeId: edge.id,
-      selectedCharacterId: null,
-      selectedContentImageId: null,
     }))
   },
 
@@ -844,14 +849,13 @@ export const useChartStore = create<ChartState>((set, get) => ({
 
   clearEdges: () => set({ edges: [], selectedEdgeId: null }),
 
-  setSelectedCharacterId: (id) =>
-    set({ selectedCharacterId: id, selectedEdgeId: null, selectedContentImageId: null }),
+  setSelectedCharacterId: (id) => set({ ...emptySelection, selectedCharacterId: id }),
 
-  setSelectedEdgeId: (id) =>
-    set({ selectedEdgeId: id, selectedCharacterId: null, selectedContentImageId: null }),
+  setSelectedEdgeId: (id) => set({ ...emptySelection, selectedEdgeId: id }),
 
-  setSelectedContentImageId: (id) =>
-    set({ selectedContentImageId: id, selectedCharacterId: null, selectedEdgeId: null }),
+  setSelectedContentImageId: (id) => set({ ...emptySelection, selectedContentImageId: id }),
+
+  setSelectedContentTextId: (id) => set({ ...emptySelection, selectedContentTextId: id }),
 
   setActiveTool: (tool) =>
     set({
@@ -867,7 +871,7 @@ export const useChartStore = create<ChartState>((set, get) => ({
     const state = get()
     if (state.activeTool === 'connect') {
       if (!state.connectSourceId) {
-        set({ connectSourceId: id, selectedCharacterId: id, selectedEdgeId: null })
+        set({ ...emptySelection, connectSourceId: id, selectedCharacterId: id })
       } else if (state.connectSourceId === id) {
         set({ connectSourceId: null })
       } else {
@@ -879,7 +883,7 @@ export const useChartStore = create<ChartState>((set, get) => ({
 
     if (state.activeTool === 'swap') {
       if (!state.swapSourceId) {
-        set({ swapSourceId: id, selectedCharacterId: id, selectedEdgeId: null })
+        set({ ...emptySelection, swapSourceId: id, selectedCharacterId: id })
       } else if (state.swapSourceId === id) {
         set({ swapSourceId: null })
       } else {
@@ -888,20 +892,10 @@ export const useChartStore = create<ChartState>((set, get) => ({
       return
     }
 
-    set({
-      selectedCharacterId: id,
-      selectedEdgeId: null,
-      selectedContentImageId: null,
-    })
+    state.setSelectedCharacterId(id)
   },
 
-  handleEdgeClick: (id) => {
-    set({
-      selectedEdgeId: id,
-      selectedCharacterId: null,
-      selectedContentImageId: null,
-    })
-  },
+  handleEdgeClick: (id) => get().setSelectedEdgeId(id),
 
   setExportResolution: (res) => set({ exportResolution: res }),
   setIncludeSourceFooterWithArrows: (val) => set({ includeSourceFooterWithArrows: val }),

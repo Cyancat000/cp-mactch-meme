@@ -2,10 +2,12 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions
 import { getEdgeArrowShape } from '@/lib/edgeArrow'
 import { EDGE_TEXT_COLOR, EDGE_TEXT_FONT, EDGE_TEXT_HEIGHT, resolveEdgeText } from '@/lib/edgeText'
 import { resolveCharacterStyle } from '@/lib/characterStyle'
+import { DEFAULT_TEXT_CORNER_RADIUS, resolveContentBorder } from '@/lib/contentStyle'
 import type {
   BackgroundConfig,
   CharacterNode,
   ConnectionEdge,
+  ContentBorderStyle,
   ContentImageItem,
   CornerOrCustomPosition,
   GlobalAvatarStyle,
@@ -62,6 +64,31 @@ function drawRoundedRect(
   ctx.arcTo(x, y + h, x, y, radius)
   ctx.arcTo(x, y, x + w, y, radius)
   ctx.closePath()
+}
+
+function drawContentBorder(
+  ctx: CanvasRenderingContext2D,
+  item: ContentBorderStyle,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  cornerRadius: number,
+  scale = 1
+) {
+  const { width, color, opacity } = resolveContentBorder(item)
+  if (width <= 0 || opacity <= 0) return
+  const inset = width * scale
+  const radius = Math.min(cornerRadius, w / 2, h / 2)
+  ctx.save()
+  ctx.globalAlpha = opacity
+  ctx.fillStyle = color
+  drawRoundedRect(ctx, x, y, w, h, radius)
+  if (w > 2 * inset && h > 2 * inset) {
+    ctx.roundRect(x + inset, y + inset, w - 2 * inset, h - 2 * inset, Math.max(0, radius - inset))
+  }
+  ctx.fill('evenodd')
+  ctx.restore()
 }
 
 function drawArrowHead(
@@ -238,6 +265,8 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     ctx.clip()
     ctx.drawImage(img, x, y, w, h)
     ctx.restore()
+
+    drawContentBorder(ctx, item, x, y, w, h, item.borderRadius)
   }
 
   // 3. Edges (only when exporting with arrows)
@@ -484,10 +513,12 @@ export async function exportChartToPng(options: ExportChartOptions): Promise<Blo
     const boxH = lines.length * lineHeight + padY * 2
     const { x, y } = resolveBoxAnchor(item.position, boxW, boxH, item.customX, item.customY, contentScale)
 
-    drawRoundedRect(ctx, x, y, boxW, boxH, 12 * s)
+    const radius = (item.borderRadius ?? DEFAULT_TEXT_CORNER_RADIUS) * s
+    drawRoundedRect(ctx, x, y, boxW, boxH, radius)
     ctx.fillStyle = item.bgColor
     ctx.fill()
 
+    drawContentBorder(ctx, item, x, y, boxW, boxH, radius, s)
     ctx.fillStyle = item.color
     ctx.textBaseline = 'middle'
     ctx.textAlign = item.align

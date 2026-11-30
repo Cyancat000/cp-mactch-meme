@@ -37,8 +37,9 @@ export function App() {
   const selectedCharacterId = useChartStore((s) => s.selectedCharacterId)
   const selectedEdgeId = useChartStore((s) => s.selectedEdgeId)
   const selectedContentImageId = useChartStore((s) => s.selectedContentImageId)
+  const selectedContentTextId = useChartStore((s) => s.selectedContentTextId)
 
-  const hasSelection = Boolean(selectedCharacterId || selectedEdgeId || selectedContentImageId)
+  const hasSelection = Boolean(selectedCharacterId || selectedEdgeId || selectedContentImageId || selectedContentTextId)
 
   // Global Ctrl+V / Cmd+V clipboard image paste support
   useEffect(() => {

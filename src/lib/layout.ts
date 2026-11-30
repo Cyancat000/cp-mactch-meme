@@ -127,7 +127,8 @@ export function computeEdgeGeometry(
   toRadius: number,
   edgeIndexInPair: number,
   totalInPair: number,
-  manualOffset = 0
+  manualOffset = 0,
+  routing: 'canvas' | 'topology' = 'canvas'
 ): ComputedEdgePath {
   const dx = to.x - from.x
   const dy = to.y - from.y
@@ -152,7 +153,9 @@ export function computeEdgeGeometry(
 
   // Keep the automatic bend separate from parallel and hand-tuned offsets.
   const centeredIdx = edgeIndexInPair - (totalInPair - 1) / 2
-  const offset = inward + centeredIdx * 68 + manualOffset
+  const offset = routing === 'topology'
+    ? centeredIdx * Math.min(38, dist * 0.44 / totalInPair)
+    : inward + centeredIdx * 68 + manualOffset
   const ctrlX = midX + nx * offset
   const ctrlY = midY + ny * offset
 
@@ -160,14 +163,14 @@ export function computeEdgeGeometry(
   const sdx = ctrlX - from.x
   const sdy = ctrlY - from.y
   const sLen = Math.hypot(sdx, sdy) || 1
-  const padStart = fromRadius + 6
+  const padStart = routing === 'topology' ? Math.min(fromRadius + 6, sLen * 0.94) : fromRadius + 6
   const sx = from.x + (sdx / sLen) * padStart
   const sy = from.y + (sdy / sLen) * padStart
 
   const edx = to.x - ctrlX
   const edy = to.y - ctrlY
   const eLen = Math.hypot(edx, edy) || 1
-  const padEnd = toRadius + 6
+  const padEnd = routing === 'topology' ? Math.min(toRadius + 6, eLen * 0.94) : toRadius + 6
   const ex = to.x - (edx / eLen) * padEnd
   const ey = to.y - (edy / eLen) * padEnd
 

@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import { ImagePlus, Plus, Trash2, X } from 'lucide-react'
-import { Button, Input, Label, SectionCard, SliderField, Switch, Textarea } from '@/components/ui/primitives'
+import { Button, Input, Label, SectionCard, SliderField, Switch } from '@/components/ui/primitives'
 import { readFileAsDataUrl } from '@/lib/color'
 import { useChartStore } from '@/store/useChartStore'
 import type { BackgroundType, CornerOrCustomPosition } from '@/types/chart'
@@ -23,18 +23,18 @@ export const DecorPanel: React.FC = () => {
     legend,
     contentImages,
     selectedContentImageId,
+    selectedContentTextId,
     updateBackground,
     updateBrand,
     addContentText,
-    updateContentText,
     removeContentText,
     updateLegend,
     addContentImage,
     removeContentImage,
     setSelectedContentImageId,
+    setSelectedContentTextId,
   } = useChartStore()
 
-  const [focusTextId, setFocusTextId] = useState<string | null>(null)
   const bgInputRef = useRef<HTMLInputElement>(null)
   const logoInputRef = useRef<HTMLInputElement>(null)
   const contentImgInputRef = useRef<HTMLInputElement>(null)
@@ -349,68 +349,33 @@ export const DecorPanel: React.FC = () => {
         )}
       </SectionCard>
 
-      <SectionCard title="自由文本" description="可添加多个文本框，在画布上拖动。按 Enter 手动换行，不会自动换行。">
+      <SectionCard title="自由文本" description="在这里添加或删除文本，选中后到「单项修改」编辑。">
         <Button
           type="button"
           size="sm"
           variant="outline"
           className="w-full"
-          onClick={() => setFocusTextId(addContentText())}
+          onClick={addContentText}
         >
           <Plus className="h-3.5 w-3.5" />
           添加文本
         </Button>
         {contentTexts.map((item, index) => (
-          <div key={item.id} className="space-y-2 rounded-md border border-zinc-200 p-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor={`editor-${item.id}`}>文本 {index + 1}</Label>
-              <button
-                type="button"
-                aria-label={`删除文本 ${index + 1}`}
-                onClick={() => removeContentText(item.id)}
-                className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <Textarea
-              id={`editor-${item.id}`}
-              autoFocus={item.id === focusTextId}
-              onFocus={(e) => {
-                if (item.id === focusTextId) {
-                  e.currentTarget.select()
-                  setFocusTextId(null)
-                }
-              }}
-              wrap="off"
-              value={item.text}
-              onChange={(e) => updateContentText(item.id, { text: e.target.value })}
-              placeholder="输入说明或备注…"
-            />
-            <SliderField
-              label="字号"
-              value={item.fontSize}
-              min={14}
-              max={32}
-              unit="px"
-              onChange={(v) => updateContentText(item.id, { fontSize: v })}
-            />
-            <SliderField
-              label="文本框独立缩放"
-              value={Math.round((item.scale ?? 1) * 100)}
-              min={50}
-              max={200}
-              unit="%"
-              onChange={(v) => updateContentText(item.id, { scale: v / 100 })}
-            />
-          </div>
+          <ContentListRow
+            key={item.id}
+            label={item.text.trim().split(/\r\n?|\n/, 1)[0] || `空文本 ${index + 1}`}
+            deleteLabel={`删除文本 ${index + 1}`}
+            selected={selectedContentTextId === item.id}
+            onSelect={() => setSelectedContentTextId(item.id)}
+            onRemove={() => removeContentText(item.id)}
+          />
         ))}
       </SectionCard>
 
       {/* Content Images Upload (Requirement 4 & 5) */}
       <SectionCard
         title="内容插图 / 贴纸上传"
-        description="上传作品立绘、水印、装饰图片，可独立缩放并受内容比例共同影响"
+        description="在这里上传或删除图片，选中后到「单项修改」编辑。"
       >
         <input
           ref={contentImgInputRef}
@@ -437,44 +402,53 @@ export const DecorPanel: React.FC = () => {
         {contentImages.length > 0 && (
           <div className="space-y-1.5">
             {contentImages.map((item) => (
-              <div
+              <ContentListRow
                 key={item.id}
-                onClick={() => setSelectedContentImageId(item.id)}
-                className={cn(
-                  'flex cursor-pointer items-center justify-between gap-2 rounded-md border p-1.5 text-xs',
-                  selectedContentImageId === item.id
-                    ? 'border-zinc-900 bg-zinc-50'
-                    : 'border-zinc-200 hover:bg-zinc-50'
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <img
-                    src={item.url}
-                    alt={item.name}
-                    className="h-8 w-8 shrink-0 rounded object-cover"
-                  />
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-zinc-900">{item.name}</div>
-                    <div className="text-[10px] text-zinc-500">
-                      独立缩放 {Math.round(item.scale * 100)}% · 点击左侧可调
-                    </div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    removeContentImage(item.id)
-                  }}
-                  className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+                label={item.name}
+                thumbnail={item.url}
+                deleteLabel={`删除图片 ${item.name}`}
+                selected={selectedContentImageId === item.id}
+                onSelect={() => setSelectedContentImageId(item.id)}
+                onRemove={() => removeContentImage(item.id)}
+              />
             ))}
           </div>
         )}
       </SectionCard>
+    </div>
+  )
+}
+
+function ContentListRow({ label, deleteLabel, thumbnail, selected, onSelect, onRemove }: {
+  label: string
+  deleteLabel: string
+  thumbnail?: string
+  selected: boolean
+  onSelect: () => void
+  onRemove: () => void
+}) {
+  return (
+    <div className={cn(
+      'flex items-center gap-1 rounded-md border p-1 text-xs',
+      selected ? 'border-zinc-900 bg-zinc-50' : 'border-zinc-200 hover:bg-zinc-50'
+    )}>
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded p-1 text-left font-medium text-zinc-900"
+      >
+        {thumbnail && <img src={thumbnail} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />}
+        <span className="truncate">{label}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={deleteLabel}
+        onClick={onRemove}
+        className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+      </button>
     </div>
   )
 }

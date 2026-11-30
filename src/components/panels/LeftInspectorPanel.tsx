@@ -8,12 +8,13 @@ import {
   Image as ImageIcon,
   SlidersHorizontal,
 } from 'lucide-react'
-import { Button, Input, Label, SectionCard, SliderField, Switch } from '@/components/ui/primitives'
+import { Button, Input, Label, SectionCard, SliderField, Switch, Textarea } from '@/components/ui/primitives'
 import { RelationTagPicker } from '@/components/ui/RelationTagPicker'
 import { useChartStore } from '@/store/useChartStore'
-import type { ArrowType, BorderColorMode, CornerOrCustomPosition, EdgeLineStyle } from '@/types/chart'
+import type { ArrowType, BorderColorMode, ContentBorderStyle, CornerOrCustomPosition, EdgeLineStyle } from '@/types/chart'
 import { EDGE_TEXT_MAX_POSITION, EDGE_TEXT_MIN_POSITION } from '@/lib/edgeText'
 import { resolveCharacterStyle } from '@/lib/characterStyle'
+import { DEFAULT_TEXT_CORNER_RADIUS, resolveContentBorder, splitTextBackground, textBackgroundWithOpacity } from '@/lib/contentStyle'
 import { cn } from '@/lib/utils'
 
 const POSITIONS: { id: CornerOrCustomPosition; label: string }[] = [
@@ -30,36 +31,39 @@ export const LeftInspectorPanel: React.FC = () => {
     characters,
     relations,
     edges,
+    contentTexts,
     contentImages,
     globalAvatar,
     selectedCharacterId,
     selectedEdgeId,
     selectedContentImageId,
+    selectedContentTextId,
     updateCharacter,
     setCharacterStyleMode,
     removeCharacter,
     updateEdge,
     removeEdge,
     updateContentImage,
-    removeContentImage,
+    updateContentText,
   } = useChartStore()
 
   const selectedChar = characters.find((c) => c.id === selectedCharacterId) ?? null
   const selectedEdge = edges.find((e) => e.id === selectedEdgeId) ?? null
   const selectedImage = contentImages.find((i) => i.id === selectedContentImageId) ?? null
+  const selectedText = contentTexts.find((item) => item.id === selectedContentTextId) ?? null
 
-  if (!selectedChar && !selectedEdge && !selectedImage) {
+  if (!selectedChar && !selectedEdge && !selectedImage && !selectedText) {
     return (
       <div className="space-y-3">
         <SectionCard
           title="单项样式修改"
-          description="左侧用于单独调整画布中的某个角色、箭头连线或插图"
+          description="在这里修改选中元素的内容或样式"
         >
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-200 bg-zinc-50/70 px-4 py-8 text-center">
             <SlidersHorizontal className="mb-2 h-6 w-6 text-zinc-400" />
             <p className="text-xs font-medium text-zinc-700">未选中任何元素</p>
             <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-              在画布上点击任意<strong>角色头像</strong>、<strong>箭头连线</strong>或<strong>内容图片</strong>，即可在此处单独定制样式。
+              在画布上选中<strong>角色头像</strong>、<strong>连线</strong>、<strong>自由文本</strong>或<strong>内容图片</strong>，即可在此处修改。
             </p>
           </div>
         </SectionCard>
@@ -409,11 +413,85 @@ export const LeftInspectorPanel: React.FC = () => {
     )
   }
 
-  // 3. Content image individual editor
+  if (selectedText) {
+    const { color, opacity } = splitTextBackground(selectedText.bgColor)
+    const setTextBackground = (nextColor: string, nextOpacity: number) => {
+      updateContentText(selectedText.id, { bgColor: textBackgroundWithOpacity(nextColor, nextOpacity) })
+    }
+    return (
+      <SectionCard title="自由文本修改" description="可在画布上拖动文本框，按 Enter 手动换行。">
+        <Textarea
+          key={selectedText.id}
+          aria-label="文本内容"
+          wrap="off"
+          value={selectedText.text}
+          onChange={(e) => updateContentText(selectedText.id, { text: e.target.value })}
+          placeholder="输入说明或备注…"
+        />
+        <ColorField
+          label="文字颜色"
+          value={selectedText.color}
+          onChange={(value) => updateContentText(selectedText.id, { color: value })}
+        />
+        <div role="group" aria-label="文字对齐" className="grid grid-cols-3 gap-1.5">
+          {([['left', '左对齐'], ['center', '居中'], ['right', '右对齐']] as const).map(([align, label]) => (
+            <Button
+              key={align}
+              type="button"
+              size="sm"
+              variant={selectedText.align === align ? 'default' : 'outline'}
+              aria-pressed={selectedText.align === align}
+              onClick={() => updateContentText(selectedText.id, { align })}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <SliderField
+          label="字号"
+          value={selectedText.fontSize}
+          min={14}
+          max={32}
+          unit="px"
+          onChange={(v) => updateContentText(selectedText.id, { fontSize: v })}
+        />
+        <SliderField
+          label="文本框独立缩放"
+          value={Math.round((selectedText.scale ?? 1) * 100)}
+          min={50}
+          max={200}
+          unit="%"
+          onChange={(v) => updateContentText(selectedText.id, { scale: v / 100 })}
+        />
+        <ColorOpacityFields
+          label="文字背景"
+          color={color}
+          opacity={opacity}
+          onColorChange={(value) => setTextBackground(value, opacity)}
+          onOpacityChange={(value) => setTextBackground(color, value)}
+        />
+        <SliderField
+          label="文本框圆角"
+          value={selectedText.borderRadius ?? DEFAULT_TEXT_CORNER_RADIUS}
+          min={0}
+          max={60}
+          unit="px"
+          onChange={(value) => updateContentText(selectedText.id, { borderRadius: value })}
+        />
+        <ContentBorderFields
+          label="文本框边框"
+          item={selectedText}
+          maxWidth={12}
+          onChange={(patch) => updateContentText(selectedText.id, patch)}
+        />
+      </SectionCard>
+    )
+  }
+
   if (selectedImage) {
     return (
       <div className="space-y-3">
-        <SectionCard title="单张内容图片修改" description={selectedImage.name}>
+        <SectionCard title="单张内容图片修改" description="可直接在画布上拖动图片，也可使用下方位置预设。">
           <div className="flex items-center gap-2 rounded-md bg-zinc-50 p-2">
             <ImageIcon className="h-4 w-4 text-zinc-500" />
             <span className="truncate text-xs font-medium text-zinc-800">{selectedImage.name}</span>
@@ -443,9 +521,15 @@ export const LeftInspectorPanel: React.FC = () => {
             unit="px"
             onChange={(v) => updateContentImage(selectedImage.id, { borderRadius: v })}
           />
+          <ContentBorderFields
+            label="图片边框"
+            item={selectedImage}
+            maxWidth={32}
+            onChange={(patch) => updateContentImage(selectedImage.id, patch)}
+          />
 
           <div className="space-y-1.5">
-            <Label>位置</Label>
+            <Label>{selectedImage.position === 'custom' ? '位置：自由摆放' : '位置预设'}</Label>
             <div className="grid grid-cols-3 gap-1.5">
               {POSITIONS.map((p) => (
                 <button
@@ -465,20 +549,80 @@ export const LeftInspectorPanel: React.FC = () => {
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            className="w-full"
-            onClick={() => removeContentImage(selectedImage.id)}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>删除此图片</span>
-          </Button>
         </SectionCard>
       </div>
     )
   }
 
   return null
+}
+
+function ContentBorderFields({ label, item, maxWidth, onChange }: {
+  label: string
+  item: ContentBorderStyle
+  maxWidth: number
+  onChange: (patch: ContentBorderStyle) => void
+}) {
+  const border = resolveContentBorder(item)
+  const visibleOnFirstEdit = item.borderOpacity ?? 1
+  return (
+    <ColorOpacityFields
+      label={label}
+      color={border.color}
+      opacity={border.opacity}
+      onColorChange={(value) => onChange({ borderColor: value, borderOpacity: visibleOnFirstEdit })}
+      onOpacityChange={(value) => onChange({ borderOpacity: value })}
+    >
+      <SliderField
+        label={`${label}粗细`}
+        value={border.width}
+        min={0}
+        max={maxWidth}
+        unit="px"
+        onChange={(value) => onChange({ borderWidth: value, borderOpacity: visibleOnFirstEdit })}
+      />
+    </ColorOpacityFields>
+  )
+}
+
+function ColorField({ label, value, onChange }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <Label className="flex items-center justify-between gap-2">
+      {label}
+      <input
+        type="color"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-7 w-9 cursor-pointer rounded border border-zinc-200 p-0.5"
+      />
+    </Label>
+  )
+}
+
+function ColorOpacityFields({ label, color, opacity, onColorChange, onOpacityChange, children }: {
+  label: string
+  color: string
+  opacity: number
+  onColorChange: (color: string) => void
+  onOpacityChange: (opacity: number) => void
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="space-y-2 border-t border-zinc-100 pt-2">
+      {children}
+      <ColorField label={`${label}颜色`} value={color} onChange={onColorChange} />
+      <SliderField
+        label={`${label}不透明度`}
+        value={Math.round(opacity * 100)}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(value) => onOpacityChange(value / 100)}
+      />
+    </div>
+  )
 }

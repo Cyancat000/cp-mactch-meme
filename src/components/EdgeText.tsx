@@ -9,7 +9,7 @@ type EdgeTextProps = ReturnType<typeof resolveEdgeText> & {
   path: ComputedEdgePath
   color: string
   selected: boolean
-  onMove: (position: number) => void
+  onMove?: (position: number) => void
 }
 
 let measurement: CanvasRenderingContext2D | null = null
@@ -53,15 +53,15 @@ export function EdgeText({ path, x, y, angle, offsetY, text, mode, color, select
   return (
     <g
       transform={`translate(${x} ${y})`}
-      className="touch-none cursor-grab active:cursor-grabbing"
-      onPointerDown={(e) => {
+      className={onMove ? 'touch-none cursor-grab active:cursor-grabbing' : undefined}
+      onPointerDown={!onMove ? undefined : (e) => {
         if (!e.isPrimary || e.button !== 0) return
         const point = pointerOnCanvas(e)
         if (!point) return
         drag.current = { x: x - point.x, y: y - point.y, pointerId: e.pointerId }
         e.currentTarget.setPointerCapture(e.pointerId)
       }}
-      onPointerMove={(e) => {
+      onPointerMove={!onMove ? undefined : (e) => {
         const offset = drag.current
         if (!offset || offset.pointerId !== e.pointerId) return
         const point = pointerOnCanvas(e)

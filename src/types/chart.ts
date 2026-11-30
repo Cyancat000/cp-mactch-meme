@@ -119,12 +119,19 @@ export interface WorkBrandConfig {
   customY: number
 }
 
-export interface ContentTextItem {
+export interface ContentBorderStyle {
+  borderWidth?: number
+  borderColor?: string
+  borderOpacity?: number
+}
+
+export interface ContentTextItem extends ContentBorderStyle {
   id: string
   text: string
   fontSize: number
   color: string
   bgColor: string
+  borderRadius?: number
   align: 'left' | 'center' | 'right'
   scale: number
   position: CornerOrCustomPosition
@@ -143,7 +150,7 @@ export interface LegendConfig {
   textColor: string
 }
 
-export interface ContentImageItem {
+export interface ContentImageItem extends ContentBorderStyle {
   id: string
   name: string
   url: string
