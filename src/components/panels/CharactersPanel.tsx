@@ -78,6 +78,7 @@ export const CharactersPanel: React.FC = () => {
           }}
         />
         <div
+          data-tutorial="import"
           onDragOver={(e) => {
             e.preventDefault()
             setIsDraggingOver(true)

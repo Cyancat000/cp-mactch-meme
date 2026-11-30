@@ -143,8 +143,9 @@ export const ExportPanel: React.FC = () => {
           <Button
             type="button"
             variant="outline"
-            className="w-full"
+            className="w-full scroll-m-3"
             disabled={exportingMode !== null}
+            data-tutorial="export-template"
             onClick={() => void handleExport(false)}
           >
             <FileImage className="h-4 w-4" />

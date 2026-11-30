@@ -1,10 +1,11 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ZoomIn, ZoomOut, RotateCcw, MousePointer, Link2, ArrowLeftRight, Network } from 'lucide-react'
+import { ZoomIn, ZoomOut, RotateCcw, MousePointer, Link2, ArrowLeftRight, Network, BookOpen } from 'lucide-react'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions, computeEdgeGeometry, unscaleContentCoordinate } from '@/lib/layout'
 import { EdgeText } from '@/components/EdgeText'
 import { getEdgeArrowShape } from '@/lib/edgeArrow'
 import { resolveEdgeText } from '@/lib/edgeText'
 import { TemplateBar } from '@/components/TemplateBar'
+import { Button } from '@/components/ui/primitives'
 import { useChartStore } from '@/store/useChartStore'
 import { resolveCharacterStyle } from '@/lib/characterStyle'
 import { DEFAULT_TEXT_CORNER_RADIUS, resolveContentBorder } from '@/lib/contentStyle'
@@ -53,7 +54,7 @@ const CANVAS_TABS = [
   { id: 'topology', label: '拓扑' },
 ] as const
 
-export const ChartCanvas: React.FC = () => {
+export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }) => {
   const {
     characters: allCharacters,
     relations,
@@ -341,6 +342,7 @@ export const ChartCanvas: React.FC = () => {
           </button>
           <button
             type="button"
+            data-tutorial="connect"
             onClick={() => setActiveTool('connect')}
             className={cn(
               'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
@@ -354,6 +356,7 @@ export const ChartCanvas: React.FC = () => {
           </button>
           <button
             type="button"
+            data-tutorial="swap"
             onClick={() => setActiveTool('swap')}
             className={cn(
               'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
@@ -381,6 +384,17 @@ export const ChartCanvas: React.FC = () => {
         {/* Template actions and view zoom */}
         <div className="relative ml-auto flex shrink-0 items-center gap-1">
           {!isTopology && <TemplateBar />}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-haspopup="dialog"
+            className="h-8 px-1.5 sm:px-2"
+            onClick={() => { setView('edit'); onTutorial() }}
+          >
+            <BookOpen aria-hidden="true" className="hidden size-3.5 sm:block" />
+            教程
+          </Button>
           <button
             type="button"
             aria-label="缩小画布"

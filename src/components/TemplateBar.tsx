@@ -37,7 +37,7 @@ export const TemplateBar: React.FC = () => {
 
   return (
     <div onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}>
-      <div className="flex items-center gap-1">
+      <div data-tutorial="templates" className="flex items-center gap-1">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
