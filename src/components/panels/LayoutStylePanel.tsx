@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from 'react'
-import { LockOpen, Circle, Disc, Columns3 } from 'lucide-react'
-import { Button, Label, SectionCard, SliderField, Switch } from '@/components/ui/primitives'
+import { LockOpen, Circle, Disc, Columns3, LayoutGrid, Users } from 'lucide-react'
+import { Button, Label, PanelHeading, SectionCard, SliderField, Switch } from '@/components/ui/primitives'
 import { useChartStore } from '@/store/useChartStore'
 import type { BorderColorMode, LayoutPreset } from '@/types/chart'
 import { cn } from '@/lib/utils'
@@ -33,6 +33,7 @@ export const LayoutStylePanel: React.FC = () => {
       {/* Layout Preset */}
       <SectionCard
         title="排版预设"
+        icon={LayoutGrid}
         description={
           isFree
             ? '当前为自由编辑模式，可拖动角色，也可重新选择预设布局'
@@ -195,9 +196,9 @@ export const LayoutStylePanel: React.FC = () => {
           aria-describedby={dialogDescriptionId}
           className="motion-dialog fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm space-y-4 rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-xl backdrop:bg-black/40"
         >
-          <h3 id={dialogTitleId} className="text-sm font-semibold">
+          <PanelHeading id={dialogTitleId} icon={pendingMode === 'free' ? LockOpen : LayoutGrid}>
             {pendingMode === 'free' ? '切换到自由编辑模式' : '切换到预设布局'}
-          </h3>
+          </PanelHeading>
           <p id={dialogDescriptionId} className="text-sm text-zinc-600">
             {pendingMode === 'free'
               ? '自由编辑模式下可自由移动，但是预设布局参数将不可用。'
@@ -223,7 +224,7 @@ export const LayoutStylePanel: React.FC = () => {
       </SectionCard>
 
       {/* Global Avatar Parameters */}
-      <SectionCard title="全局头像统一参数" description="统一调整所有未单独覆盖的角色样式">
+      <SectionCard title="全局头像统一参数" icon={Users} description="统一调整所有未单独覆盖的角色样式">
         <SliderField
           label="全局头像大小"
           value={globalAvatar.size}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Download, FileImage, X, Info } from 'lucide-react'
+import { Download, FileImage, X, Info, SlidersHorizontal } from 'lucide-react'
 import { Button, Input, Label, SectionCard } from '@/components/ui/primitives'
 import { exportChartToPng } from '@/lib/exportImage'
 import { useChartStore } from '@/store/useChartStore'
@@ -63,7 +63,7 @@ export const ExportPanel: React.FC = () => {
   return (
     <div className="space-y-3">
       {/* Resolution Setting (Requirement 6) */}
-      <SectionCard title="导出分辨率设置" description="支持预设或自定义导出图片边长（px）">
+      <SectionCard title="导出分辨率设置" icon={SlidersHorizontal} description="支持预设或自定义导出图片边长（px）">
         <div className="grid grid-cols-2 gap-1.5">
           {PRESET_RESOLUTIONS.map((preset) => (
             <button
@@ -100,7 +100,7 @@ export const ExportPanel: React.FC = () => {
       </SectionCard>
 
       {/* Dual Export Buttons without preview card */}
-      <SectionCard title="导出高清图片" description="可选择带连线成品图或无连线空白模板">
+      <SectionCard title="导出高清图片" icon={Download} description="可选择带连线成品图或无连线空白模板">
         <div className="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
           <Button
             type="button"

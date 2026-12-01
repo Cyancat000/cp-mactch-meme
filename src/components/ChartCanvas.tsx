@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ZoomIn, ZoomOut, RotateCcw, MousePointer, Link2, ArrowLeftRight, Network, BookOpen } from 'lucide-react'
+import { ZoomIn, ZoomOut, RotateCcw, MousePointer, Link2, ArrowLeftRight, Network, BookOpen, Pencil } from 'lucide-react'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions, computeEdgeGeometry, unscaleContentCoordinate } from '@/lib/layout'
 import { EdgeText } from '@/components/EdgeText'
 import { getEdgeArrowShape } from '@/lib/edgeArrow'
@@ -51,8 +51,8 @@ function ContentBorder({ item, scale = 1 }: { item: ContentBorderStyle; scale?: 
 }
 
 const CANVAS_TABS = [
-  { id: 'edit', label: '编辑' },
-  { id: 'topology', label: '拓扑' },
+  { id: 'edit', label: '编辑', icon: Pencil },
+  { id: 'topology', label: '拓扑', icon: Network },
 ] as const
 
 export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }) => {
@@ -307,88 +307,90 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
   return (
     <div className="relative flex h-full w-full flex-col bg-zinc-100/80">
       <div className="z-20 flex shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-200 bg-white px-2 py-1.5">
-        <div role="tablist" aria-label="画布视图" className="flex items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5">
-          {CANVAS_TABS.map(({ id, label }) => (
+        <div className="flex grow items-center justify-between gap-1.5">
+          {!isTopology && <div className="motion-content flex shrink-0 items-center rounded-lg bg-zinc-100 p-0.5 sm:gap-1">
             <button
-              key={id}
-              id={`${viewId}-${id}`}
               type="button"
-              role="tab"
-              aria-selected={view === id}
-              aria-controls={`${viewId}-panel`}
-              tabIndex={view === id ? 0 : -1}
-              onClick={() => setView(id)}
-              onKeyDown={(e) => {
-                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
-                e.preventDefault()
-                const next = e.key === 'Home' ? 'edit' : e.key === 'End' ? 'topology' : id === 'edit' ? 'topology' : 'edit'
-                setView(next)
-                document.getElementById(`${viewId}-${next}`)?.focus()
-              }}
+              onClick={() => setActiveTool('select')}
               className={cn(
-                'flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold transition-colors',
-                view === id ? 'bg-white text-zinc-950 shadow-xs' : 'text-zinc-600 hover:text-zinc-950'
+                'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+                activeTool === 'select'
+                  ? 'bg-white text-zinc-950 shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-950'
               )}
             >
-              {id === 'topology' && <Network aria-hidden="true" className="h-3.5 w-3.5" />}
-              {label}
+              <MousePointer className="h-3.5 w-3.5" />
+              <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">选择</span>
             </button>
-          ))}
-        </div>
-        <div key={view} hidden={isTopology} className="motion-content flex items-center rounded-lg bg-zinc-100 p-0.5 sm:gap-1">
-          <button
-            type="button"
-            onClick={() => setActiveTool('select')}
-            className={cn(
-              'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
-              activeTool === 'select'
-                ? 'bg-white text-zinc-950 shadow-xs'
-                : 'text-zinc-600 hover:text-zinc-950'
-            )}
-          >
-            <MousePointer className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">选择</span>
-          </button>
-          <button
-            type="button"
-            data-tutorial="connect"
-            onClick={() => setActiveTool('connect')}
-            className={cn(
-              'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
-              activeTool === 'connect'
-                ? 'bg-zinc-900 text-white shadow-xs'
-                : 'text-zinc-600 hover:text-zinc-950'
-            )}
-          >
-            <Link2 className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">连线</span>
-          </button>
-          <button
-            type="button"
-            data-tutorial="swap"
-            onClick={() => setActiveTool('swap')}
-            className={cn(
-              'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
-              activeTool === 'swap'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'text-zinc-600 hover:text-zinc-950'
-            )}
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">交换</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              data-tutorial="connect"
+              onClick={() => setActiveTool('connect')}
+              className={cn(
+                'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+                activeTool === 'connect'
+                  ? 'bg-zinc-900 text-white shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-950'
+              )}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">连线</span>
+            </button>
+            <button
+              type="button"
+              data-tutorial="swap"
+              onClick={() => setActiveTool('swap')}
+              className={cn(
+                'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors',
+                activeTool === 'swap'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-950'
+              )}
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">交换</span>
+            </button>
+          </div>}
+          <div role="tablist" aria-label="画布视图" className="flex shrink-0 items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5">
+            {CANVAS_TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                id={`${viewId}-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={view === id}
+                aria-controls={`${viewId}-panel`}
+                tabIndex={view === id ? 0 : -1}
+                onClick={() => setView(id)}
+                onKeyDown={(e) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+                  e.preventDefault()
+                  const next = e.key === 'Home' ? 'edit' : e.key === 'End' ? 'topology' : id === 'edit' ? 'topology' : 'edit'
+                  setView(next)
+                  document.getElementById(`${viewId}-${next}`)?.focus()
+                }}
+                className={cn(
+                  'flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold transition-colors',
+                  view === id ? 'bg-white text-zinc-950 shadow-xs' : 'text-zinc-600 hover:text-zinc-950'
+                )}
+              >
+                <Icon aria-hidden="true" className="size-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
 
-        {!isTopology && <div key={`${activeTool}-${Boolean(connectSourceId || swapSourceId)}`} className="motion-content hidden min-w-0 flex-1 truncate px-1 text-xs text-zinc-500 2xl:block">
-          {activeTool === 'connect' &&
-            (connectSourceId ? '请点击第二个角色完成连线' : '依次点击两个角色创建连线')}
-          {activeTool === 'swap' &&
-            (swapSourceId ? '请点击第二个角色互换位置' : '依次点击两个角色互换位置')}
-          {activeTool === 'select' &&
-            (layout.mode === 'free'
-              ? '自由模式：可拖拽头像，点击头像或箭头可单独编辑'
-              : '点击头像、箭头或图片可在左侧单独修改样式')}
-        </div>}
+          {!isTopology && <div key={`${activeTool}-${Boolean(connectSourceId || swapSourceId)}`} className="motion-content hidden w-0 min-w-0 flex-1 truncate px-1 text-xs text-zinc-500 2xl:block">
+            {activeTool === 'connect' &&
+              (connectSourceId ? '请点击第二个角色完成连线' : '依次点击两个角色创建连线')}
+            {activeTool === 'swap' &&
+              (swapSourceId ? '请点击第二个角色互换位置' : '依次点击两个角色互换位置')}
+            {activeTool === 'select' &&
+              (layout.mode === 'free'
+                ? '自由模式：可拖拽头像，点击头像或箭头可单独编辑'
+                : '点击头像、箭头或图片可在左侧单独修改样式')}
+          </div>}
+        </div>
 
         {/* Template actions and view zoom */}
         <div className="relative ml-auto flex shrink-0 items-center gap-1">
@@ -401,8 +403,8 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
             className="h-8 px-1.5 sm:px-2"
             onClick={() => { setView('edit'); onTutorial() }}
           >
-            <BookOpen aria-hidden="true" className="hidden size-3.5 sm:block" />
-            教程
+            <BookOpen aria-hidden="true" className="size-3.5" />
+            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">教程</span>
           </Button>
           <button
             type="button"

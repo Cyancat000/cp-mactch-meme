@@ -1,5 +1,5 @@
 import React, { useRef } from 'react'
-import { ImagePlus, Plus, Trash2, X } from 'lucide-react'
+import { ImagePlus, Plus, Trash2, X, Image, Tag, List, Type } from 'lucide-react'
 import { Button, Input, Label, SectionCard, SliderField, Switch } from '@/components/ui/primitives'
 import { readFileAsDataUrl } from '@/lib/color'
 import { useChartStore } from '@/store/useChartStore'
@@ -61,7 +61,7 @@ export const DecorPanel: React.FC = () => {
   return (
     <div className="space-y-3">
       {/* Background (unaffected by independent scale / contentScale) */}
-      <SectionCard title="背景设置" description="铺满整张画布的背景（不受内容缩放影响）">
+      <SectionCard title="背景设置" icon={Image} description="铺满整张画布的背景（不受内容缩放影响）">
         <div className="grid grid-cols-3 gap-1.5">
           {(
             [
@@ -188,6 +188,7 @@ export const DecorPanel: React.FC = () => {
       {/* Work Logo & Label */}
       <SectionCard
         title="作品 Logo 与标题 Label"
+        icon={Tag}
         description="位置预设同时应用于 Logo 和 Label；偏移可单独调整，正值向右或向下。"
       >
         <div className="flex items-center justify-between">
@@ -313,7 +314,7 @@ export const DecorPanel: React.FC = () => {
       </SectionCard>
 
       {/* Legend Position & Independent Scale */}
-      <SectionCard title="关系图例设置">
+      <SectionCard title="关系图例设置" icon={List}>
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-zinc-700">显示关系图例</span>
           <Switch checked={legend.enabled} onCheckedChange={(v) => updateLegend({ enabled: v })} />
@@ -349,7 +350,7 @@ export const DecorPanel: React.FC = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title="自由文本" description="在这里添加或删除文本，选中后到「单项修改」编辑。">
+      <SectionCard title="自由文本" icon={Type} description="在这里添加或删除文本，选中后到「单项修改」编辑。">
         <Button
           type="button"
           size="sm"
@@ -375,6 +376,7 @@ export const DecorPanel: React.FC = () => {
       {/* Content Images Upload (Requirement 4 & 5) */}
       <SectionCard
         title="内容插图 / 贴纸上传"
+        icon={ImagePlus}
         description="在这里上传或删除图片，选中后到「单项修改」编辑。"
       >
         <input

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Plus, Trash2, ArrowRight, ArrowLeftRight, Minus, Link2 } from 'lucide-react'
+import { Plus, Trash2, ArrowRight, ArrowLeftRight, Minus, Link2, Palette } from 'lucide-react'
 import { Button, Input, Label, SectionCard, Switch } from '@/components/ui/primitives'
 import { RelationTagPicker } from '@/components/ui/RelationTagPicker'
 import { useChartStore } from '@/store/useChartStore'
@@ -53,7 +53,8 @@ export const RelationsPanel: React.FC = () => {
     <div className="space-y-3">
       {/* 1. Define Relation Labels & Colors */}
       <SectionCard
-        title="1. 连线颜色与图例"
+        title="连线颜色与图例"
+        icon={Palette}
         description="点选一个图例项作为连线颜色。图例名称不会显示在线上。"
       >
         <form onSubmit={handleAddRelation} className="space-y-2">
@@ -132,7 +133,8 @@ export const RelationsPanel: React.FC = () => {
 
       {/* 2. Calculated Connection Controls */}
       <SectionCard
-        title="2. 计算连线"
+        title="计算连线"
+        icon={Link2}
         description="选择箭头模式后，可在画布点击两个角色，或下方直接选择配对"
       >
         <div className="space-y-1.5">
@@ -229,6 +231,7 @@ export const RelationsPanel: React.FC = () => {
       {/* 3. Existing Edges List (click to edit in left panel) */}
       <SectionCard
         title={`已连接关系 (${edges.length})`}
+        icon={Link2}
         description="点击任意连线可在左侧换颜色，或调整箭头、线型与文字"
       >
         {edges.length === 0 ? (

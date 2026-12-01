@@ -1,4 +1,5 @@
 import React from 'react'
+import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export const Button: React.FC<
@@ -117,15 +118,27 @@ export const SliderField: React.FC<{
   </div>
 )
 
+export const PanelHeading: React.FC<{
+  icon: LucideIcon
+  children: React.ReactNode
+  id?: string
+}> = ({ icon: Icon, children, id }) => (
+  <h3 id={id} className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+    <Icon aria-hidden="true" className="size-4 shrink-0 text-zinc-600" />
+    <span>{children}</span>
+  </h3>
+)
+
 export const SectionCard: React.FC<{
   title: string
+  icon: LucideIcon
   description?: string
   children: React.ReactNode
   className?: string
-}> = ({ title, description, children, className }) => (
+}> = ({ title, icon, description, children, className }) => (
   <div className={cn('rounded-lg border border-zinc-200 bg-white p-3.5 shadow-2xs', className)}>
     <div className="mb-3">
-      <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
+      <PanelHeading icon={icon}>{title}</PanelHeading>
       {description && <p className="mt-0.5 text-xs text-zinc-500">{description}</p>}
     </div>
     <div className="space-y-3">{children}</div>

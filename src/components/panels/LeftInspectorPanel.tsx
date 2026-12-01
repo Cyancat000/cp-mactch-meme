@@ -7,6 +7,8 @@ import {
   Minus,
   Image as ImageIcon,
   SlidersHorizontal,
+  Link2,
+  Type,
 } from 'lucide-react'
 import { Button, Input, Label, SectionCard, SliderField, Switch, Textarea } from '@/components/ui/primitives'
 import { RelationTagPicker } from '@/components/ui/RelationTagPicker'
@@ -57,6 +59,7 @@ export const LeftInspectorPanel: React.FC = () => {
       <div key={'empty'} className="motion-content space-y-3">
         <SectionCard
           title="单项样式修改"
+          icon={SlidersHorizontal}
           description="在这里修改选中元素的内容或样式"
         >
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-200 bg-zinc-50/70 px-4 py-8 text-center">
@@ -79,6 +82,7 @@ export const LeftInspectorPanel: React.FC = () => {
       <div key={selectedChar.id} className="motion-content space-y-3">
         <SectionCard
           title="单角色样式修改"
+          icon={User}
           description={selectedChar.name || '未命名角色'}
         >
           <div className="flex items-center gap-2.5 rounded-md bg-zinc-50 p-2">
@@ -249,6 +253,7 @@ export const LeftInspectorPanel: React.FC = () => {
       <div key={selectedEdge.id} className="motion-content space-y-3">
         <SectionCard
           title="单条连线样式修改"
+          icon={Link2}
           description={`${fromChar?.name || '角色A'} → ${toChar?.name || '角色B'}`}
         >
           <div className="space-y-1.5">
@@ -419,7 +424,7 @@ export const LeftInspectorPanel: React.FC = () => {
       updateContentText(selectedText.id, { bgColor: textBackgroundWithOpacity(nextColor, nextOpacity) })
     }
     return (
-      <SectionCard key={selectedText.id} className="motion-content" title="自由文本修改" description="可在画布上拖动文本框，按 Enter 手动换行。">
+      <SectionCard key={selectedText.id} className="motion-content" title="自由文本修改" icon={Type} description="可在画布上拖动文本框，按 Enter 手动换行。">
         <Textarea
           key={selectedText.id}
           aria-label="文本内容"
@@ -491,7 +496,7 @@ export const LeftInspectorPanel: React.FC = () => {
   if (selectedImage) {
     return (
       <div key={selectedImage.id} className="motion-content space-y-3">
-        <SectionCard title="单张内容图片修改" description="可直接在画布上拖动图片，也可使用下方位置预设。">
+        <SectionCard title="单张内容图片修改" icon={ImageIcon} description="可直接在画布上拖动图片，也可使用下方位置预设。">
           <div className="flex items-center gap-2 rounded-md bg-zinc-50 p-2">
             <ImageIcon className="h-4 w-4 text-zinc-500" />
             <span className="truncate text-xs font-medium text-zinc-800">{selectedImage.name}</span>

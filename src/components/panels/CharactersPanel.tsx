@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
-import { ClipboardPaste, ImagePlus, Trash2 } from 'lucide-react'
-import { Button, SectionCard } from '@/components/ui/primitives'
+import { ClipboardPaste, ImagePlus, Trash2, Users } from 'lucide-react'
+import { Button, PanelHeading, SectionCard } from '@/components/ui/primitives'
 import { useChartStore } from '@/store/useChartStore'
 import { resolveCharacterStyle } from '@/lib/characterStyle'
 import { cn } from '@/lib/utils'
@@ -64,6 +64,7 @@ export const CharactersPanel: React.FC = () => {
       {/* Batch Import */}
       <SectionCard
         title="批量导入头像"
+        icon={ImagePlus}
         description="支持多选图片、拖拽上传，或全局 Ctrl+V 剪贴板直接粘贴"
       >
         <input
@@ -125,9 +126,7 @@ export const CharactersPanel: React.FC = () => {
       <div className="rounded-lg border border-zinc-200 bg-white p-3.5 shadow-2xs">
         <div className="mb-3 flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900">
-              角色列表 ({characters.length})
-            </h3>
+            <PanelHeading icon={Users}>角色列表 ({characters.length})</PanelHeading>
             <p className="mt-0.5 text-[11px] text-zinc-500">点击角色可在左侧单独编辑样式</p>
           </div>
           {characters.length > 0 && (
