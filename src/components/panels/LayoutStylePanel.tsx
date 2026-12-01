@@ -72,7 +72,7 @@ export const LayoutStylePanel: React.FC = () => {
         <fieldset disabled={isFree} className="min-w-0 disabled:opacity-45" aria-label="预设布局参数">
           {/* Preset-specific distance / geometry sliders */}
           {parameterPreset === 'circle' && (
-            <div className="space-y-2.5 pt-1">
+            <div className="motion-content space-y-2.5 pt-1">
               <SliderField
                 label="圆环半径 / 距离"
                 value={layout.circleRadius}
@@ -96,7 +96,7 @@ export const LayoutStylePanel: React.FC = () => {
           )}
 
           {parameterPreset === 'concentric' && (
-            <div className="space-y-2.5 pt-1">
+            <div className="motion-content space-y-2.5 pt-1">
               <SliderField
                 label="内圈角色数"
                 value={Math.min(layout.innerCount, Math.max(1, characters.length))}
@@ -132,7 +132,7 @@ export const LayoutStylePanel: React.FC = () => {
           )}
 
           {parameterPreset === 'columns' && (
-            <div className="space-y-2.5 pt-1">
+            <div className="motion-content space-y-2.5 pt-1">
               <SliderField
                 label="列数"
                 value={layout.gridColumns}
@@ -193,8 +193,7 @@ export const LayoutStylePanel: React.FC = () => {
           ref={dialogRef}
           aria-labelledby={dialogTitleId}
           aria-describedby={dialogDescriptionId}
-          onClose={() => setPendingMode(null)}
-          className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm space-y-4 rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-xl backdrop:bg-black/40"
+          className="motion-dialog fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm space-y-4 rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-xl backdrop:bg-black/40"
         >
           <h3 id={dialogTitleId} className="text-sm font-semibold">
             {pendingMode === 'free' ? '切换到自由编辑模式' : '切换到预设布局'}

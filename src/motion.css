@@ -1,0 +1,157 @@
+/* Motion is scoped to the editor UI; draggable chart elements stay under direct pointer control. */
+:root {
+  --motion-fast: 150ms;
+  --motion-ui: 220ms;
+  --motion-tour: 340ms;
+  --motion-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+:where(button:not([data-stage] button), input:not([type='range']), textarea, select) {
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease, box-shadow var(--motion-fast) ease,
+    opacity var(--motion-fast) ease, scale var(--motion-fast) var(--motion-ease);
+}
+
+:where(button:not([data-stage] button):enabled:active) {
+  scale: .96;
+}
+
+.motion-content {
+  animation: editor-reveal var(--motion-ui) var(--motion-ease);
+}
+
+@keyframes editor-reveal {
+  from { opacity: .5; }
+  to { opacity: 1; }
+}
+
+/* Keep the live DOM available during the exit, without keeping it interactive. */
+.motion-disclosure {
+  --motion-shift: translateY(6px);
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--motion-ui) var(--motion-ease), transform var(--motion-ui) var(--motion-ease),
+    clip-path var(--motion-ui) var(--motion-ease), display var(--motion-ui) allow-discrete;
+}
+
+.motion-disclosure[data-open='false'] {
+  display: none;
+  pointer-events: none;
+  opacity: 0;
+  transform: var(--motion-shift);
+  clip-path: var(--motion-clip);
+}
+
+@starting-style {
+  .motion-disclosure[data-open='true'] {
+    opacity: 0;
+    transform: var(--motion-shift);
+    clip-path: var(--motion-clip);
+  }
+}
+
+.motion-drawer {
+  /* Reveal from the dock without shifting the tutorial's target coordinates. */
+  --motion-shift: none;
+  --motion-clip: inset(100% -32px 0);
+  clip-path: inset(-32px);
+}
+
+.motion-popover {
+  --motion-shift: translateY(-6px);
+}
+
+.motion-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows var(--motion-ui) var(--motion-ease), opacity var(--motion-ui) var(--motion-ease);
+}
+
+.motion-collapse[data-open='false'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.motion-collapse > div { min-height: 0; overflow: clip; }
+
+/* Native dialogs retain their top layer during exit; close() still restores focus. */
+.motion-dialog {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-ui) var(--motion-ease), scale var(--motion-ui) var(--motion-ease),
+    display var(--motion-ui) allow-discrete, overlay var(--motion-ui) allow-discrete;
+}
+
+.motion-dialog:not(.tutorial-dialog) { scale: .96; }
+.motion-dialog[open] { opacity: 1; pointer-events: auto; }
+.motion-dialog[open]:not(.tutorial-dialog) { scale: 1; }
+
+.motion-dialog::backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-ui) var(--motion-ease),
+    display var(--motion-ui) allow-discrete, overlay var(--motion-ui) allow-discrete;
+}
+
+.motion-dialog[open]::backdrop { opacity: 1; pointer-events: auto; }
+
+@starting-style {
+  .motion-dialog[open], .motion-dialog[open]::backdrop { opacity: 0; }
+  .motion-dialog[open]:not(.tutorial-dialog) { scale: .96; }
+}
+
+.tutorial-spotlight {
+  --spotlight-ring: transparent;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  box-shadow: 0 0 0 2px var(--spotlight-ring), 0 0 0 200vmax rgb(39 39 42 / .65);
+  transition: left var(--motion-tour) var(--motion-ease), top var(--motion-tour) var(--motion-ease),
+    width var(--motion-tour) var(--motion-ease), height var(--motion-tour) var(--motion-ease),
+    box-shadow var(--motion-tour) var(--motion-ease);
+}
+
+.tutorial-spotlight[data-highlighted='true'] { --spotlight-ring: white; }
+
+.tutorial-card {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  transition: left var(--motion-tour) var(--motion-ease), top var(--motion-tour) var(--motion-ease),
+    height var(--motion-tour) var(--motion-ease), translate var(--motion-tour) var(--motion-ease),
+    scale var(--motion-ui) var(--motion-ease), transform var(--motion-ui) var(--motion-ease);
+}
+
+.tutorial-card[data-anchored='true'] { translate: 0 0; }
+.tutorial-dialog:not([open]) .tutorial-card { scale: .97; transform: translateY(6px); }
+
+@starting-style {
+  .tutorial-dialog[open] .tutorial-card { scale: .97; transform: translateY(6px); }
+}
+
+.tutorial-copy { animation: tutorial-copy-in var(--motion-tour) var(--motion-ease) both; }
+
+@keyframes tutorial-copy-in {
+  from { opacity: .35; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.dock-icon > svg {
+  transition: opacity var(--motion-fast) ease, rotate var(--motion-ui) var(--motion-ease);
+}
+
+.dock-icon > :last-child { opacity: 0; rotate: -45deg; }
+[aria-expanded='true'] > .dock-icon > :first-child { opacity: 0; rotate: 45deg; }
+[aria-expanded='true'] > .dock-icon > :last-child { opacity: 1; rotate: 0deg; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, *::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  :where(button:not([data-stage] button):enabled:active) { scale: none; }
+}

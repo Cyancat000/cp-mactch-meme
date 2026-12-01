@@ -12,6 +12,7 @@ import { DEFAULT_TEXT_CORNER_RADIUS, resolveContentBorder } from '@/lib/contentS
 import { computeTopologyLayout } from '@/lib/topology'
 import type { ContentBorderStyle, ContentImageItem, ContentTextItem, CornerOrCustomPosition } from '@/types/chart'
 import { cn } from '@/lib/utils'
+import { useCanvasMotion } from '@/lib/useCanvasMotion'
 
 function getAnchorStyle(pos: CornerOrCustomPosition, customX: number, customY: number, scale: number): React.CSSProperties {
   const pad = unscaleContentCoordinate(CONTENT_PADDING, CANVAS_WIDTH, scale)
@@ -57,6 +58,7 @@ const CANVAS_TABS = [
 export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }) => {
   const {
     characters: allCharacters,
+    activeTemplateId,
     relations,
     edges: allEdges,
     globalAvatar,
@@ -129,8 +131,6 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
     return () => observer.disconnect()
   }, [])
 
-  const effectiveScale = fitScale * zoomMultiplier
-
   const relMap = useMemo(() => new Map(relations.map((r) => [r.id, r])), [relations])
   const { characters, edges } = useMemo(() => {
     if (!isTopology) return { characters: allCharacters, edges: allEdges }
@@ -149,10 +149,19 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
     () => isTopology ? computeTopologyLayout(characters.map((c) => c.id), edges, CANVAS_WIDTH, CANVAS_HEIGHT) : null,
     [characters, edges, isTopology]
   )
-  const positions = useMemo(
+  const targetPositions = useMemo(
     () => topology?.positions ?? computeCharacterPositions(characters, layout),
     [characters, layout, topology]
   )
+  const scene = `${view}:${activeTemplateId}`
+  const { positions, zoom } = useCanvasMotion({ positions: targetPositions, zoom: zoomMultiplier }, {
+    scene,
+    preset: layout.mode,
+    order: characters.map((character) => character.id).join('\0'),
+    tool: activeTool,
+    dragging: draggingId !== null,
+  })
+  const effectiveScale = fitScale * zoom
 
   const styles = useMemo(() => new Map(characters.map((c) => {
     const style = resolveCharacterStyle(c, globalAvatar)
@@ -326,7 +335,7 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
             </button>
           ))}
         </div>
-        <div hidden={isTopology} className="flex items-center rounded-lg bg-zinc-100 p-0.5 sm:gap-1">
+        <div key={view} hidden={isTopology} className="motion-content flex items-center rounded-lg bg-zinc-100 p-0.5 sm:gap-1">
           <button
             type="button"
             onClick={() => setActiveTool('select')}
@@ -370,7 +379,7 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
           </button>
         </div>
 
-        {!isTopology && <div className="hidden min-w-0 flex-1 truncate px-1 text-xs text-zinc-500 2xl:block">
+        {!isTopology && <div key={`${activeTool}-${Boolean(connectSourceId || swapSourceId)}`} className="motion-content hidden min-w-0 flex-1 truncate px-1 text-xs text-zinc-500 2xl:block">
           {activeTool === 'connect' &&
             (connectSourceId ? '请点击第二个角色完成连线' : '依次点击两个角色创建连线')}
           {activeTool === 'swap' &&
@@ -440,17 +449,18 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
         )}
       >
         {isTopology && edges.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 text-center">
+          <div className="motion-content flex flex-col items-center gap-2 text-center">
             <Network aria-hidden="true" className="h-7 w-7 text-zinc-400" />
             <p className="text-sm font-semibold text-zinc-800">暂无关系连线</p>
             <p className="text-xs text-zinc-500">在编辑视图连接角色后，这里会显示关系网络。</p>
           </div>
         ) : <div
+          key={scene}
           style={{
             width: CANVAS_WIDTH * effectiveScale,
             height: CANVAS_HEIGHT * effectiveScale,
           }}
-          className="relative shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg"
+          className="motion-content relative shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg"
         >
           <div
             data-stage="true"
@@ -591,7 +601,7 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
                         e.stopPropagation()
                         handleEdgeClick(edge.id)
                       }}
-                      className={isTopology ? undefined : 'pointer-events-auto cursor-pointer'}
+                      className={cn('motion-content', !isTopology && 'pointer-events-auto cursor-pointer')}
                     >
                       {!isTopology && <path d={pathD} fill="none" stroke="transparent" strokeWidth={24} />}
                       {isSelected && (
@@ -663,7 +673,7 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
                       transform: 'translate(-50%, -50%)',
                     }}
                     className={cn(
-                      'absolute flex flex-col items-center',
+                      'motion-content absolute flex flex-col items-center',
                       !isTopology && (layout.mode === 'free' && activeTool === 'select'
                         ? 'touch-none cursor-grab active:cursor-grabbing'
                         : 'cursor-pointer')

@@ -87,7 +87,7 @@ export const DecorPanel: React.FC = () => {
         </div>
 
         {background.type === 'solid' && (
-          <div className="flex items-center gap-2">
+          <div className="motion-content flex items-center gap-2">
             <input
               type="color"
               value={background.solidColor}
@@ -102,7 +102,7 @@ export const DecorPanel: React.FC = () => {
         )}
 
         {background.type === 'gradient' && (
-          <div className="space-y-2.5">
+          <div className="motion-content space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
               <div className="flex items-center gap-2">
                 <input
@@ -135,7 +135,7 @@ export const DecorPanel: React.FC = () => {
         )}
 
         {background.type === 'image' && (
-          <div className="space-y-2.5">
+          <div className="motion-content space-y-2.5">
             <input
               ref={bgInputRef}
               type="file"
@@ -194,7 +194,7 @@ export const DecorPanel: React.FC = () => {
           <span className="text-xs font-medium text-zinc-700">启用作品标识</span>
           <Switch checked={brand.enabled} onCheckedChange={(v) => updateBrand({ enabled: v })} />
         </div>
-        {brand.enabled && (
+        <div data-open={brand.enabled} inert={!brand.enabled} className="motion-collapse">
           <div className="space-y-2.5">
             <input
               ref={logoInputRef}
@@ -309,7 +309,7 @@ export const DecorPanel: React.FC = () => {
               onChange={(v) => updateBrand({ labelOffsetY: v })}
             />
           </div>
-        )}
+        </div>
       </SectionCard>
 
       {/* Legend Position & Independent Scale */}
@@ -318,7 +318,7 @@ export const DecorPanel: React.FC = () => {
           <span className="text-xs font-medium text-zinc-700">显示关系图例</span>
           <Switch checked={legend.enabled} onCheckedChange={(v) => updateLegend({ enabled: v })} />
         </div>
-        {legend.enabled && (
+        <div data-open={legend.enabled} inert={!legend.enabled} className="motion-collapse">
           <div className="space-y-2.5">
             <div className="grid grid-cols-3 gap-1.5">
               {POSITIONS.map((p) => (
@@ -346,7 +346,7 @@ export const DecorPanel: React.FC = () => {
               onChange={(v) => updateLegend({ scale: v / 100 })}
             />
           </div>
-        )}
+        </div>
       </SectionCard>
 
       <SectionCard title="自由文本" description="在这里添加或删除文本，选中后到「单项修改」编辑。">

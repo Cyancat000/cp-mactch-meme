@@ -46,14 +46,24 @@ function initialTutorial(): 'welcome' | null {
 export function App() {
   const [rightTab, setRightTab] = useState<RightTabId>('characters')
   const [mobileTab, setMobileTab] = useState<MobileTabId | null>(null)
-  const [pasteToast, setPasteToast] = useState<string | null>(null)
-  const [tutorial, setTutorial] = useState<number | 'welcome' | null>(initialTutorial)
+  const [pasteToast, setPasteToast] = useState({ text: '', open: false })
+  const pasteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(pasteTimer.current), [])
+  const [tutorial, setTutorial] = useState<{ open: boolean; index: number | 'welcome' }>(() => {
+    const initial = initialTutorial()
+    return { open: initial !== null, index: initial ?? 0 }
+  })
   const workspace = useRef<HTMLDivElement>(null)
-  const tutorialOpen = tutorial !== null
-  const step = typeof tutorial === 'number' ? TUTORIAL_STEPS[tutorial] : undefined
+  const tutorialOpen = tutorial.open
+  const step = tutorialOpen && typeof tutorial.index === 'number' ? TUTORIAL_STEPS[tutorial.index] : undefined
   const tutorialTab = step && 'tab' in step ? step.tab : undefined
   const visibleRightTab = tutorialTab && tutorialTab !== 'inspector' ? tutorialTab : rightTab
-  const visibleMobileTab = tutorialOpen ? tutorialTab : mobileTab
+  const visibleMobileTab = (tutorialOpen ? tutorialTab : mobileTab) ?? null
+  // Keep the last panel mounted during its exit, but remove it from interaction immediately.
+  const [lastMobileTab, setLastMobileTab] = useState<MobileTabId | null>(null)
+  if (visibleMobileTab && visibleMobileTab !== lastMobileTab) setLastMobileTab(visibleMobileTab)
+  const mobilePanel = visibleMobileTab ?? lastMobileTab
+  const showTutorialStep = (index: number) => setTutorial({ open: true, index })
 
   const closeTutorial = () => {
     try {
@@ -61,7 +71,7 @@ export function App() {
     } catch {
       // The tutorial still works when storage is unavailable.
     }
-    setTutorial(null)
+    setTutorial((current) => ({ ...current, open: false }))
   }
 
   const addCharactersFromFiles = useChartStore((s) => s.addCharactersFromFiles)
@@ -89,8 +99,9 @@ export function App() {
         e.preventDefault()
         const count = await addCharactersFromFiles(files)
         if (count > 0) {
-          setPasteToast(`已从剪贴板导入 ${count} 张头像`)
-          setTimeout(() => setPasteToast(null), 2600)
+          clearTimeout(pasteTimer.current)
+          setPasteToast({ text: `已从剪贴板导入 ${count} 张头像`, open: true })
+          pasteTimer.current = setTimeout(() => setPasteToast((current) => ({ ...current, open: false })), 2600)
         }
       }
     }
@@ -123,7 +134,7 @@ export function App() {
             <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-600" />
             <span className="text-xs font-semibold text-zinc-900">单项修改</span>
             {hasSelection && (
-              <span className="ml-auto rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-white">
+              <span className="motion-content ml-auto rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-white">
                 已选中
               </span>
             )}
@@ -135,7 +146,7 @@ export function App() {
 
         {/* Center Canvas Stage */}
         <main className="min-h-0 min-w-0 flex-1 lg:border-r lg:border-zinc-200">
-          <ChartCanvas onTutorial={() => setTutorial(0)} />
+          <ChartCanvas onTutorial={() => showTutorialStep(0)} />
         </main>
 
         {/* Desktop Right Sidebar: Global Settings */}
@@ -162,7 +173,7 @@ export function App() {
               )
             })}
           </nav>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">{renderRightPanel(visibleRightTab)}</div>
+          <div key={visibleRightTab} className="motion-content min-h-0 flex-1 overflow-y-auto p-3">{renderRightPanel(visibleRightTab)}</div>
         </aside>
 
         {/* Mobile editor dock and collapsible overlay */}
@@ -170,7 +181,6 @@ export function App() {
           <nav aria-label="编辑栏" data-tutorial="settings" className="grid h-12 grid-cols-6 gap-0.5 border-t border-zinc-200 p-0.5">
             {MOBILE_TABS.map(({ id, label, icon: Icon }) => {
               const isActive = visibleMobileTab === id
-              const MenuIcon = isActive ? ChevronDown : Icon
               return (
                 <button
                   key={id}
@@ -185,10 +195,13 @@ export function App() {
                       : 'text-zinc-600 hover:bg-zinc-100'
                   )}
                 >
-                  <MenuIcon aria-hidden="true" className="size-3.5" />
+                  <span aria-hidden="true" className="dock-icon relative size-3.5">
+                    <Icon className="size-3.5" />
+                    <ChevronDown className="absolute inset-0 size-3.5" />
+                  </span>
                   <span>{label}</span>
                   {id === 'inspector' && hasSelection && !isActive && (
-                    <span className="absolute top-1 right-1.5 size-1.5 rounded-full bg-rose-500" />
+                    <span className="motion-content absolute top-1 right-1.5 size-1.5 rounded-full bg-rose-500" />
                   )}
                 </button>
               )
@@ -196,33 +209,31 @@ export function App() {
           </nav>
 
           <div
-            key={visibleMobileTab}
             id="mobile-editor-panel"
-            hidden={!visibleMobileTab}
+            data-open={Boolean(visibleMobileTab)}
+            inert={!visibleMobileTab}
             data-tutorial={visibleMobileTab === 'inspector' ? 'inspector' : undefined}
-            className="absolute inset-x-0 bottom-full max-h-(--mobile-editor-max-height) overflow-y-auto overscroll-contain rounded-t-xl border-t border-zinc-200 bg-zinc-50 p-2.5 shadow-[0_-8px_24px_rgb(0_0_0/0.12)]"
+            className="motion-disclosure motion-drawer absolute inset-x-0 bottom-full rounded-t-xl border-t border-zinc-200 bg-zinc-50 shadow-[0_-8px_24px_rgb(0_0_0/0.12)]"
           >
-            {visibleMobileTab === 'inspector' ? <LeftInspectorPanel /> : visibleMobileTab && renderRightPanel(visibleMobileTab)}
+            <div key={mobilePanel} className="motion-content max-h-(--mobile-editor-max-height) overflow-y-auto overscroll-contain p-2.5">
+              {mobilePanel === 'inspector' ? <LeftInspectorPanel /> : mobilePanel && renderRightPanel(mobilePanel)}
+            </div>
           </div>
         </aside>
       </div>
 
-      {tutorial !== null && (
-        <EditorTutorial
-          stepIndex={tutorial}
-          workspace={workspace}
-          onStart={() => setTutorial(0)}
-          onClose={closeTutorial}
-          onStep={setTutorial}
-        />
-      )}
+      <EditorTutorial
+        open={tutorialOpen}
+        stepIndex={tutorial.index}
+        workspace={workspace}
+        onStart={() => showTutorialStep(0)}
+        onClose={closeTutorial}
+        onStep={showTutorialStep}
+      />
 
-      {/* Paste Toast */}
-      {pasteToast && (
-        <div className="pointer-events-none fixed bottom-[calc(var(--mobile-dock-height)+0.5rem)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-lg lg:bottom-4">
-          {pasteToast}
-        </div>
-      )}
+      <div role="status" data-open={pasteToast.open} className="motion-disclosure motion-toast pointer-events-none fixed bottom-[calc(var(--mobile-dock-height)+0.5rem)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-lg lg:bottom-4">
+        {pasteToast.text}
+      </div>
     </div>
   )
 }
