@@ -6,6 +6,7 @@ import {
   Layers,
   Download,
   SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react'
 import { ChartCanvas } from '@/components/ChartCanvas'
 import { EditorTutorial } from '@/components/EditorTutorial'
@@ -30,6 +31,8 @@ const RIGHT_TABS: { id: RightTabId; label: string; icon: React.FC<{ className?: 
   { id: 'export', label: '导出', icon: Download },
 ]
 
+const MOBILE_TABS = [{ id: 'inspector', label: '单项', icon: SlidersHorizontal } as const, ...RIGHT_TABS]
+
 const TUTORIAL_SEEN_KEY = 'cp-mactch-meme:editor-tutorial-seen'
 
 function initialTutorial(): 'welcome' | null {
@@ -42,7 +45,7 @@ function initialTutorial(): 'welcome' | null {
 
 export function App() {
   const [rightTab, setRightTab] = useState<RightTabId>('characters')
-  const [mobileTab, setMobileTab] = useState<MobileTabId>('characters')
+  const [mobileTab, setMobileTab] = useState<MobileTabId | null>(null)
   const [pasteToast, setPasteToast] = useState<string | null>(null)
   const [tutorial, setTutorial] = useState<number | 'welcome' | null>(initialTutorial)
   const workspace = useRef<HTMLDivElement>(null)
@@ -50,7 +53,7 @@ export function App() {
   const step = typeof tutorial === 'number' ? TUTORIAL_STEPS[tutorial] : undefined
   const tutorialTab = step && 'tab' in step ? step.tab : undefined
   const visibleRightTab = tutorialTab && tutorialTab !== 'inspector' ? tutorialTab : rightTab
-  const visibleMobileTab = tutorialTab ?? mobileTab
+  const visibleMobileTab = tutorialOpen ? tutorialTab : mobileTab
 
   const closeTutorial = () => {
     try {
@@ -111,12 +114,9 @@ export function App() {
   }
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-zinc-50 text-zinc-950">
-      {/* Main Responsive Workspace:
-          Desktop (lg+): 3 columns [Left Individual Inspector] | [Center Canvas] | [Right Global Panels]
-          Mobile (375px - md): Stacked [Top Canvas] + [Bottom Tabbed Panels including 单项 tab]
-      */}
-      <div ref={workspace} className="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-zinc-50 text-zinc-950 [--mobile-dock-height:calc(3rem+env(safe-area-inset-bottom,0px))] [--mobile-editor-max-height:min(50dvh,32rem)]">
+      {/* On mobile only the dock takes up space; the settings panel floats over the canvas. */}
+      <div ref={workspace} className="flex min-h-0 flex-1 flex-col pb-(--mobile-dock-height) lg:flex-row lg:pb-0">
         {/* Desktop Left Sidebar: Individual Element Inspector */}
         <aside data-tutorial="inspector" className="hidden min-h-0 w-[300px] shrink-0 flex-col border-r border-zinc-200 bg-zinc-50 lg:flex xl:w-[320px]">
           <div className="flex h-10 shrink-0 items-center gap-1.5 border-b border-zinc-200 bg-white px-3">
@@ -134,7 +134,7 @@ export function App() {
         </aside>
 
         {/* Center Canvas Stage */}
-        <main className="h-[44dvh] shrink-0 border-b border-zinc-200 lg:h-full lg:min-w-0 lg:flex-1 lg:border-r lg:border-b-0">
+        <main className="min-h-0 min-w-0 flex-1 lg:border-r lg:border-zinc-200">
           <ChartCanvas onTutorial={() => setTutorial(0)} />
         </main>
 
@@ -165,49 +165,44 @@ export function App() {
           <div className="min-h-0 flex-1 overflow-y-auto p-3">{renderRightPanel(visibleRightTab)}</div>
         </aside>
 
-        {/* Mobile Bottom Panel (375px - <lg) */}
-        <aside className="flex min-h-0 flex-1 flex-col bg-zinc-50 lg:hidden">
-          <nav data-tutorial="settings" className="grid shrink-0 grid-cols-6 border-b border-zinc-200 bg-white px-1 py-1">
-            <button
-              type="button"
-              onClick={() => setMobileTab('inspector')}
-              className={cn(
-                'relative flex flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[10px] font-medium transition-colors',
-                visibleMobileTab === 'inspector'
-                  ? 'bg-zinc-900 text-white shadow-2xs'
-                  : 'text-zinc-600 hover:bg-zinc-100'
-              )}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>单项</span>
-              {hasSelection && visibleMobileTab !== 'inspector' && (
-                <span className="absolute top-1 right-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
-              )}
-            </button>
-            {RIGHT_TABS.map((tab) => {
-              const Icon = tab.icon
-              const isActive = visibleMobileTab === tab.id
+        {/* Mobile editor dock and collapsible overlay */}
+        <aside className="fixed inset-x-0 bottom-0 z-30 h-(--mobile-dock-height) bg-white lg:hidden">
+          <nav aria-label="编辑栏" data-tutorial="settings" className="grid h-12 grid-cols-6 gap-0.5 border-t border-zinc-200 p-0.5">
+            {MOBILE_TABS.map(({ id, label, icon: Icon }) => {
+              const isActive = visibleMobileTab === id
+              const MenuIcon = isActive ? ChevronDown : Icon
               return (
                 <button
-                  key={tab.id}
+                  key={id}
                   type="button"
-                  onClick={() => setMobileTab(tab.id)}
+                  aria-expanded={isActive}
+                  aria-controls="mobile-editor-panel"
+                  onClick={() => setMobileTab((current) => current === id ? null : id)}
                   className={cn(
-                    'flex flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[10px] font-medium transition-colors',
+                    'relative flex flex-col items-center justify-center gap-0.5 rounded-md text-[10px] font-medium transition-colors',
                     isActive
                       ? 'bg-zinc-900 text-white shadow-2xs'
                       : 'text-zinc-600 hover:bg-zinc-100'
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span className="truncate">{tab.label}</span>
+                  <MenuIcon aria-hidden="true" className="size-3.5" />
+                  <span>{label}</span>
+                  {id === 'inspector' && hasSelection && !isActive && (
+                    <span className="absolute top-1 right-1.5 size-1.5 rounded-full bg-rose-500" />
+                  )}
                 </button>
               )
             })}
           </nav>
 
-          <div data-tutorial={visibleMobileTab === 'inspector' ? 'inspector' : undefined} className="min-h-0 flex-1 overflow-y-auto p-2.5">
-            {visibleMobileTab === 'inspector' ? <LeftInspectorPanel /> : renderRightPanel(visibleMobileTab)}
+          <div
+            key={visibleMobileTab}
+            id="mobile-editor-panel"
+            hidden={!visibleMobileTab}
+            data-tutorial={visibleMobileTab === 'inspector' ? 'inspector' : undefined}
+            className="absolute inset-x-0 bottom-full max-h-(--mobile-editor-max-height) overflow-y-auto overscroll-contain rounded-t-xl border-t border-zinc-200 bg-zinc-50 p-2.5 shadow-[0_-8px_24px_rgb(0_0_0/0.12)]"
+          >
+            {visibleMobileTab === 'inspector' ? <LeftInspectorPanel /> : visibleMobileTab && renderRightPanel(visibleMobileTab)}
           </div>
         </aside>
       </div>
@@ -224,7 +219,7 @@ export function App() {
 
       {/* Paste Toast */}
       {pasteToast && (
-        <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-lg">
+        <div className="pointer-events-none fixed bottom-[calc(var(--mobile-dock-height)+0.5rem)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-lg lg:bottom-4">
           {pasteToast}
         </div>
       )}

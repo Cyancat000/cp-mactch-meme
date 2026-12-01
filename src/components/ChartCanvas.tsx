@@ -425,14 +425,19 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
         </div>
       </div>
 
-      {/* Centered Stage Area */}
+      {/* Extra mobile scroll room lets users bring the bottom of the chart above the editor overlay. */}
       <div
         ref={containerRef}
         id={`${viewId}-panel`}
         role="tabpanel"
         aria-labelledby={`${viewId}-${view}`}
         tabIndex={0}
-        className="flex min-h-0 flex-1 items-center-safe justify-center-safe overflow-auto p-2 sm:p-4"
+        className={cn(
+          'min-h-0 flex-1 overflow-auto p-2 sm:p-4',
+          'max-lg:grid max-lg:grid-cols-[minmax(100%,max-content)] max-lg:grid-rows-[minmax(100%,max-content)_auto] max-lg:place-items-center max-lg:overscroll-contain',
+          !(isTopology && edges.length === 0) && 'max-lg:after:h-(--mobile-editor-max-height) max-lg:after:content-[\'\']',
+          'lg:flex lg:items-center-safe lg:justify-center-safe'
+        )}
       >
         {isTopology && edges.length === 0 ? (
           <div className="flex flex-col items-center gap-2 text-center">
@@ -644,7 +649,7 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
                     title={isTopology ? c.name : undefined}
                     onPointerDown={isTopology ? undefined : (e) => handlePointerDownNode(e, c.id)}
                     onPointerMove={isTopology ? undefined : handlePointerMoveNode}
-                    onPointerUp={isTopology ? undefined : handlePointerUpNode}
+                    onLostPointerCapture={isTopology ? undefined : handlePointerUpNode}
                     onClick={isTopology ? undefined : () => {
                       if (didDragRef.current) {
                         didDragRef.current = false
@@ -660,7 +665,7 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
                     className={cn(
                       'absolute flex flex-col items-center',
                       !isTopology && (layout.mode === 'free' && activeTool === 'select'
-                        ? 'cursor-grab active:cursor-grabbing'
+                        ? 'touch-none cursor-grab active:cursor-grabbing'
                         : 'cursor-pointer')
                     )}
                   >
