@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ZoomIn, ZoomOut, RotateCcw, MousePointer, Link2, ArrowLeftRight, Network, BookOpen, Pencil } from 'lucide-react'
 import { CANVAS_HEIGHT, CANVAS_WIDTH, CONTENT_PADDING, computeCharacterPositions, computeEdgeGeometry, unscaleContentCoordinate } from '@/lib/layout'
 import { EdgeText } from '@/components/EdgeText'
@@ -92,6 +93,29 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
   const viewId = useId()
   const [view, setView] = useState<(typeof CANVAS_TABS)[number]['id']>('edit')
   const isTopology = view === 'topology'
+  const changeView = (next: typeof view, moveFocus = false) => {
+    const focusTab = () => document.getElementById(`${viewId}-${next}`)?.focus()
+    if (next === view) {
+      if (moveFocus) focusTab()
+      return
+    }
+    if (
+      typeof document.startViewTransition === 'function' &&
+      CSS.supports('selector(:active-view-transition-type(canvas-toolbar))') &&
+      matchMedia('(width < 64rem) and (prefers-reduced-motion: no-preference)').matches
+    ) {
+      document.startViewTransition({
+        types: ['canvas-toolbar'],
+        update: () => {
+          flushSync(() => setView(next))
+          if (moveFocus) focusTab()
+        },
+      })
+    } else {
+      setView(next)
+      if (moveFocus) focusTab()
+    }
+  }
   const contentScale = isTopology ? 1 : documentScale
   const containerRef = useRef<HTMLDivElement>(null)
   const [fitScale, setFitScale] = useState(0.5)
@@ -306,9 +330,9 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
 
   return (
     <div className="relative flex h-full w-full flex-col bg-zinc-100/80">
-      <div className="z-20 flex shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-200 bg-white px-2 py-1.5">
+      <div className="canvas-toolbar z-20 flex shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-200 bg-white px-2 py-1.5">
         <div className="flex grow items-center justify-between gap-1.5">
-          {!isTopology && <div className="motion-content flex shrink-0 items-center rounded-lg bg-zinc-100 p-0.5 sm:gap-1">
+          {!isTopology && <div className="canvas-toolbar-tools motion-content flex shrink-0 items-center rounded-lg bg-zinc-100 p-0.5 sm:gap-1">
             <button
               type="button"
               onClick={() => setActiveTool('select')}
@@ -351,7 +375,7 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
               <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">交换</span>
             </button>
           </div>}
-          <div role="tablist" aria-label="画布视图" className="flex shrink-0 items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5">
+          <div role="tablist" aria-label="画布视图" className="canvas-toolbar-tabs flex shrink-0 items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 max-lg:order-first">
             {CANVAS_TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -361,13 +385,12 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
                 aria-selected={view === id}
                 aria-controls={`${viewId}-panel`}
                 tabIndex={view === id ? 0 : -1}
-                onClick={() => setView(id)}
+                onClick={() => changeView(id)}
                 onKeyDown={(e) => {
                   if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
                   e.preventDefault()
                   const next = e.key === 'Home' ? 'edit' : e.key === 'End' ? 'topology' : id === 'edit' ? 'topology' : 'edit'
-                  setView(next)
-                  document.getElementById(`${viewId}-${next}`)?.focus()
+                  changeView(next, true)
                 }}
                 className={cn(
                   'flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold transition-colors',
@@ -394,45 +417,47 @@ export const ChartCanvas: React.FC<{ onTutorial: () => void }> = ({ onTutorial }
 
         {/* Template actions and view zoom */}
         <div className="relative ml-auto flex shrink-0 items-center gap-1">
-          {!isTopology && <TemplateBar />}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-haspopup="dialog"
-            className="h-8 px-1.5 sm:px-2"
-            onClick={() => { setView('edit'); onTutorial() }}
-          >
-            <BookOpen aria-hidden="true" className="size-3.5" />
-            <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">教程</span>
-          </Button>
-          <button
-            type="button"
-            aria-label="缩小画布"
-            onClick={() => setZoomMultiplier((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <span className="w-7 text-center text-xs font-medium text-zinc-600 tabular-nums sm:w-10">
-            {Math.round(zoomMultiplier * 100)}%
-          </span>
-          <button
-            type="button"
-            aria-label="放大画布"
-            onClick={() => setZoomMultiplier((z) => Math.min(2, Number((z + 0.15).toFixed(2))))}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            aria-label="重置视图缩放"
-            onClick={() => setZoomMultiplier(() => 1)}
-            className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
+          {!isTopology && <div className="canvas-toolbar-templates"><TemplateBar /></div>}
+          <div className="canvas-toolbar-actions flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-haspopup="dialog"
+              className="h-8 px-1.5 sm:px-2"
+              onClick={() => { setView('edit'); onTutorial() }}
+            >
+              <BookOpen aria-hidden="true" className="size-3.5" />
+              <span className="sr-only sm:not-sr-only lg:sr-only xl:not-sr-only">教程</span>
+            </Button>
+            <button
+              type="button"
+              aria-label="缩小画布"
+              onClick={() => setZoomMultiplier((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+              className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <span className="w-7 text-center text-xs font-medium text-zinc-600 tabular-nums sm:w-10">
+              {Math.round(zoomMultiplier * 100)}%
+            </span>
+            <button
+              type="button"
+              aria-label="放大画布"
+              onClick={() => setZoomMultiplier((z) => Math.min(2, Number((z + 0.15).toFixed(2))))}
+              className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="重置视图缩放"
+              onClick={() => setZoomMultiplier(() => 1)}
+              className="rounded-md border border-zinc-200 bg-white p-1.5 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 

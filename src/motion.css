@@ -146,6 +146,20 @@
 [aria-expanded='true'] > .dock-icon > :first-child { opacity: 0; rotate: 45deg; }
 [aria-expanded='true'] > .dock-icon > :last-child { opacity: 1; rotate: 0deg; }
 
+/* Snapshot only the toolbar, so the zoom and tutorial controls can move between rows. */
+:root:active-view-transition-type(canvas-toolbar) { view-transition-name: none; }
+:active-view-transition-type(canvas-toolbar) .canvas-toolbar { view-transition-name: canvas-toolbar; }
+:active-view-transition-type(canvas-toolbar) .canvas-toolbar-tabs { view-transition-name: canvas-toolbar-tabs; }
+:active-view-transition-type(canvas-toolbar) .canvas-toolbar-tools { view-transition-name: canvas-toolbar-tools; }
+:active-view-transition-type(canvas-toolbar) .canvas-toolbar-templates { view-transition-name: canvas-toolbar-templates; }
+:active-view-transition-type(canvas-toolbar) .canvas-toolbar-actions { view-transition-name: canvas-toolbar-actions; }
+
+:root:active-view-transition-type(canvas-toolbar)::view-transition { pointer-events: none; }
+:root:active-view-transition-type(canvas-toolbar)::view-transition-group(*) {
+  animation-duration: var(--motion-ui);
+  animation-timing-function: var(--motion-ease);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, *::backdrop {
     animation: none !important;

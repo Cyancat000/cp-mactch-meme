@@ -213,7 +213,7 @@ export function App() {
             data-open={Boolean(visibleMobileTab)}
             inert={!visibleMobileTab}
             data-tutorial={visibleMobileTab === 'inspector' ? 'inspector' : undefined}
-            className="motion-disclosure motion-drawer absolute inset-x-0 bottom-full rounded-t-xl border-t border-zinc-200 bg-zinc-50 shadow-[0_-8px_24px_rgb(0_0_0/0.12)]"
+            className="motion-disclosure motion-drawer absolute inset-x-0 bottom-full border-t border-zinc-200 bg-zinc-50 shadow-[0_-8px_24px_rgb(0_0_0/0.12)]"
           >
             <div key={mobilePanel} className="motion-content max-h-(--mobile-editor-max-height) overflow-y-auto overscroll-contain p-2.5">
               {mobilePanel === 'inspector' ? <LeftInspectorPanel /> : mobilePanel && renderRightPanel(mobilePanel)}
